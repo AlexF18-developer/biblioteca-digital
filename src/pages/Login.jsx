@@ -156,7 +156,7 @@ export default function Login() {
   }, [toast]);
 
   if (loading) return <FullScreenLoader />;
-  if (user) return <Navigate to={location.state?.from ?? '/catalogo'} replace />;
+  if (user) return <Navigate to={location.state?.from ?? '/'} replace />;
 
   const run = async (action) => {
     setBusy(true);

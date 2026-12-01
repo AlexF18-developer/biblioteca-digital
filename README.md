@@ -84,7 +84,7 @@ src/
 ├── context/                    AuthProvider, ToastProvider, LibraryDataProvider (onSnapshot en tiempo real)
 ├── hooks/useAppContext.js      useAuth, useToast, useLibraryData
 ├── components/                 Navbar, Sidebar, BookCard, BookModal, LoanModal, ProtectedRoute, …
-├── pages/                      Login, Catalogo, Prestamos, Lectores, Categorias, Usuarios (solo admin)
+├── pages/                      Login, Dashboard (personal), Catalogo, Prestamos, Lectores, Categorias, Usuarios (solo admin)
 ├── utils/                      Formato, validadores (ISBN-13 con dígito de control), portadas, motion
 └── assets/banner-editorial.svg Ilustración editorial propia
 ```

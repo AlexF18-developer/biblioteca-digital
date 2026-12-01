@@ -104,6 +104,7 @@ export default function Navbar({ title, subtitle, search, onSearchChange, search
           </AnimatePresence>
         </div>
 
+        {searchPlaceholder ? (
         <div className="relative ml-auto w-full max-w-md">
           <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-ink-muted" />
           <input
@@ -125,6 +126,9 @@ export default function Navbar({ title, subtitle, search, onSearchChange, search
             </button>
           )}
         </div>
+        ) : (
+          <div className="ml-auto" />
+        )}
 
         <UserMenu />
       </div>

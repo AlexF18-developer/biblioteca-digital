@@ -14,3 +14,7 @@
 | — | Botones de Play Games / Game Center que solo daban error | Retirados | `Login.jsx`, `authService.js` |
 
 Nuevo: pantalla **Usuarios y roles** (solo admin), vista "Mis préstamos" para lectores y 7 pruebas de reglas de préstamo (`npm test` → 15 pruebas).
+
+## Dashboard (01-12-2026)
+
+Vista de inicio para bibliotecario y admin (`/dashboard`): ejemplares prestados y % de ocupación, préstamos activos y atrasados, lectores y sancionados, préstamos por mes (últimos 6), lista de préstamos atrasados o por vencer en 3 días, y top 5 de libros y lectores con más préstamos. Se actualiza en tiempo real. Cálculos en `src/utils/dashboardStats.js` con 4 pruebas (`npm test` → 19 pruebas).

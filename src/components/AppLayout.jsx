@@ -13,6 +13,7 @@ const PAGE_META = {
   '/prestamos': { title: 'Préstamos', subtitle: 'Salidas, devoluciones y renovaciones', placeholder: 'Buscar por libro o lector…' },
   '/lectores': { title: 'Lectores', subtitle: 'Socios registrados de la biblioteca', placeholder: 'Buscar por nombre, DNI o correo…' },
   '/categorias': { title: 'Categorías', subtitle: 'Géneros y áreas temáticas', placeholder: 'Buscar categoría…' },
+  '/dashboard': { title: 'Dashboard', subtitle: 'Resumen de la biblioteca en tiempo real', placeholder: null },
   '/usuarios': { title: 'Usuarios y roles', subtitle: 'Quién puede hacer qué en el sistema', placeholder: 'Buscar por nombre, correo o rol…' },
 };
 

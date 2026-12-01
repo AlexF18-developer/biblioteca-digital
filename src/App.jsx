@@ -1,8 +1,10 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import AppLayout from './components/AppLayout';
 import ProtectedRoute, { RoleRoute } from './components/ProtectedRoute';
+import { useAuth } from './hooks/useAppContext';
 import Catalogo from './pages/Catalogo';
 import Categorias from './pages/Categorias';
+import Dashboard from './pages/Dashboard';
 import Lectores from './pages/Lectores';
 import Login from './pages/Login';
 import Prestamos from './pages/Prestamos';
@@ -10,6 +12,12 @@ import Usuarios from './pages/Usuarios';
 
 const STAFF = ['bibliotecario', 'admin'];
 const ADMIN = ['admin'];
+
+/** Inicio según el rol: el personal entra al dashboard; el lector, al catálogo. */
+function HomeRedirect() {
+  const { isStaff } = useAuth();
+  return <Navigate to={isStaff ? '/dashboard' : '/catalogo'} replace />;
+}
 
 export default function App() {
   return (
@@ -22,7 +30,8 @@ export default function App() {
           </ProtectedRoute>
         }
       >
-        <Route index element={<Navigate to="/catalogo" replace />} />
+        <Route index element={<HomeRedirect />} />
+        <Route path="/dashboard" element={<RoleRoute allow={STAFF}><Dashboard /></RoleRoute>} />
         <Route path="/catalogo" element={<Catalogo />} />
         <Route path="/prestamos" element={<Prestamos />} />
         <Route path="/lectores" element={<RoleRoute allow={STAFF}><Lectores /></RoleRoute>} />

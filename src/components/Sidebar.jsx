@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowLeftRight, BookOpen, LayoutGrid, ShieldCheck, Tags, Users, X } from 'lucide-react';
+import { ArrowLeftRight, BarChart3, BookOpen, LayoutGrid, ShieldCheck, Tags, Users, X } from 'lucide-react';
 import { Link, NavLink, useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth, useLibraryData } from '../hooks/useAppContext';
 import { getCategoriaColor } from '../utils/categoria';
@@ -7,6 +7,7 @@ import SeedButton from './SeedButton';
 
 // `roles`: quién ve cada opción. La interfaz solo oculta; quien protege los datos son las reglas.
 const NAV_ITEMS = [
+  { to: '/dashboard', label: 'Dashboard', icon: BarChart3, countKey: null, roles: ['bibliotecario', 'admin'] },
   { to: '/catalogo', label: 'Catálogo', icon: LayoutGrid, countKey: 'libros', roles: ['lector', 'bibliotecario', 'admin'] },
   { to: '/prestamos', label: 'Préstamos', lectorLabel: 'Mis préstamos', icon: ArrowLeftRight, countKey: 'prestamosAbiertos', roles: ['lector', 'bibliotecario', 'admin'] },
   { to: '/lectores', label: 'Lectores', icon: Users, countKey: 'lectores', roles: ['bibliotecario', 'admin'] },
