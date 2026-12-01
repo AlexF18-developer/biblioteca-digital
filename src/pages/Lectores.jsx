@@ -15,6 +15,7 @@ const FILTERS = [
   { id: 'todos', label: 'Todos' },
   { id: 'activo', label: 'Activos' },
   { id: 'sancionado', label: 'Sancionados' },
+  { id: 'incompletos', label: 'Datos incompletos' },
 ];
 
 export default function Lectores() {
@@ -31,7 +32,9 @@ export default function Lectores() {
   const filtrados = useMemo(() => {
     const term = normalizeText(search);
     return lectores.filter((l) => {
-      if (filter !== 'todos' && l.estadoCuenta !== filter) return false;
+      if (filter === 'incompletos') {
+        if (l.dni) return false;
+      } else if (filter !== 'todos' && l.estadoCuenta !== filter) return false;
       if (!term) return true;
       return normalizeText(`${l.nombreCompleto} ${l.dni} ${l.correo} ${l.telefono}`).includes(term);
     });
@@ -104,8 +107,13 @@ export default function Lectores() {
                     <div className="min-w-0 flex-1">
                       <h3 className="truncate text-lg font-semibold text-ink">{lector.nombreCompleto}</h3>
                       <p className="text-xs text-ink-muted">
-                        {lector.dni ? `DNI ${lector.dni}` : 'DNI pendiente'} · desde {formatDate(lector.fechaRegistro)}
+                        {lector.dni ? `DNI ${lector.dni}` : 'Registrado con su cuenta'} · desde {formatDate(lector.fechaRegistro)}
                       </p>
+                      {!lector.dni && (
+                        <button type="button" onClick={() => setModal({ open: true, lector })} className="badge mt-1.5 bg-amber-soft text-amber hover:underline" title="Pide su DNI en el mostrador y regístralo">
+                          Completar datos (DNI)
+                        </button>
+                      )}
                     </div>
                     <span className={`badge ${sancionado ? 'bg-danger-soft text-danger' : 'bg-moss-soft text-moss'}`}>
                       {sancionado ? 'Sancionado' : 'Activo'}

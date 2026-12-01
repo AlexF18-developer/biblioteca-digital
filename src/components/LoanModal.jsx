@@ -63,7 +63,8 @@ function LectorPicker({ lectores, value, onChange }) {
         {filtered.map((lector) => {
           const sancionado = lector.estadoCuenta !== 'activo';
           const enLimite = (lector.prestamosActivos ?? 0) >= MAX_PRESTAMOS_POR_LECTOR;
-          const bloqueado = sancionado || enLimite;
+          const sinDni = !lector.dni;
+          const bloqueado = sancionado || enLimite || sinDni;
           const selected = value === lector.id;
           return (
             <button
@@ -89,6 +90,7 @@ function LectorPicker({ lectores, value, onChange }) {
               </span>
               {sancionado && <span className="badge bg-danger-soft text-danger">Sancionado</span>}
               {!sancionado && enLimite && <span className="badge bg-paper-2 text-ink-soft">Límite</span>}
+              {!sancionado && !enLimite && sinDni && <span className="badge bg-amber-soft text-amber" title="Completa su DNI en Lectores">Sin DNI</span>}
             </button>
           );
         })}

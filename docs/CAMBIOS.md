@@ -43,3 +43,9 @@ Vista de inicio para bibliotecario y admin (`/dashboard`): ejemplares prestados 
 3. **Límite de cancelaciones**: cancelar siempre está permitido (para no retener libros), pero tras 3 cancelaciones en 24 h no se puede reservar hasta que pase la ventana.
 
 Las tres reglas se validan **también en `firestore.rules`** (`puedeReservar`, `contadorCancelacionValido`): el lector no puede saltarse el bloqueo ni reiniciar su contador desde la consola del navegador. Pruebas: `npm test` → 35.
+
+## Ficha del lector controlada por el personal (01-12-2026)
+
+- El lector **no edita** su ficha. Al registrarse con Gmail se crea con nombre y correo de su cuenta y **sin DNI**; las reglas exigen que el correo sea el real de su cuenta y solo permiten sincronizarlo mientras no tenga DNI.
+- Cuando va a recoger un libro, la bibliotecaria completa sus datos (**Completar datos** en el mostrador o en Lectores › filtro **Datos incompletos**). Desde ese momento la ficha la maneja solo el personal.
+- **DNI obligatorio para entregar** un libro (por reserva o préstamo directo): la identidad se verifica en persona. Reservar no lo exige.

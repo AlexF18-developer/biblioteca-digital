@@ -1,9 +1,10 @@
 import { motion } from 'framer-motion';
-import { Ban, BookmarkX, Clock, Loader2, PackageCheck, Search, ShieldAlert, Ticket, XCircle } from 'lucide-react';
+import { Ban, BookmarkX, Clock, IdCard, Loader2, PackageCheck, Search, ShieldAlert, Ticket, XCircle } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import ConfirmDialog from '../components/ConfirmDialog';
 import EmptyState from '../components/EmptyState';
+import LectorModal from '../components/LectorModal';
 import ReservaModal from '../components/ReservaModal';
 import { useAuth, useLibraryData, useToast } from '../hooks/useAppContext';
 import { DIAS_PRESTAMO_DEFAULT, cancelarReserva, entregarReserva, getErrorMessage, liberarReservaVencida } from '../services/firestoreService';
@@ -44,6 +45,7 @@ function Mostrador({ reservas, librosById, lectoresById }) {
   const [codigoBuscado, setCodigoBuscado] = useState(null);
   const [dias, setDias] = useState(DIAS_PRESTAMO_DEFAULT);
   const [busy, setBusy] = useState(null);
+  const [editarLector, setEditarLector] = useState(false);
 
   const encontrada = codigoBuscado ? reservas.find((r) => r.id === codigoBuscado) : null;
   const libro = encontrada ? librosById.get(encontrada.libroId) : null;
@@ -125,6 +127,14 @@ function Mostrador({ reservas, librosById, lectoresById }) {
             <div><dt className="text-xs text-ink-muted">Lector</dt><dd className="text-ink">{lector?.nombreCompleto ?? 'Lector no encontrado'}</dd></div>
             <div><dt className="text-xs text-ink-muted">Válida hasta</dt><dd className="text-ink">{formatDateTime(encontrada.expiraEn)}</dd></div>
           </dl>
+          {abierta && lector && !lector.dni && (
+            <div className="mt-3 flex flex-col gap-2 rounded-xl border border-amber/30 bg-amber-soft px-3 py-2.5 text-sm text-amber sm:flex-row sm:items-center sm:justify-between">
+              <p><strong>Faltan sus datos.</strong> Se registró con su cuenta: pídele su DNI y complétalo antes de entregar.</p>
+              <button type="button" className="btn-ghost shrink-0 !py-1.5 !text-xs" onClick={() => setEditarLector(true)}>
+                <IdCard className="h-3.5 w-3.5" /> Completar datos
+              </button>
+            </div>
+          )}
           {encontrada.estado === 'vencida' && (
             <p className="mt-3 text-xs text-danger">El plazo venció: se liberará sola como "no recogida" (con penalización al lector). Si el lector está aquí, aún puedes entregarla.</p>
           )}
@@ -134,7 +144,7 @@ function Mostrador({ reservas, librosById, lectoresById }) {
                 <span className="label">Días de préstamo</span>
                 <input className="input sm:w-32" type="number" min={1} max={60} value={dias} onChange={(event) => setDias(event.target.value)} />
               </label>
-              <button type="button" className="btn-accent" onClick={entregar} disabled={Boolean(busy)}>
+              <button type="button" className="btn-accent" onClick={entregar} disabled={Boolean(busy) || !lector?.dni} title={lector?.dni ? undefined : 'Completa primero el DNI del lector'}>
                 {busy === 'entregar' ? <Loader2 className="h-4 w-4 animate-spin" /> : <PackageCheck className="h-4 w-4" />} Entregar libro
               </button>
               <button type="button" className="btn-ghost text-danger" onClick={cancelar} disabled={Boolean(busy)}>
@@ -146,6 +156,7 @@ function Mostrador({ reservas, librosById, lectoresById }) {
           )}
         </motion.div>
       )}
+      <LectorModal open={editarLector} lector={lector} onClose={() => setEditarLector(false)} />
     </section>
   );
 }

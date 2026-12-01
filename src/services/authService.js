@@ -123,6 +123,8 @@ async function upsertLectorFromUser(user) {
     }
 
     const actual = snapshot.data();
+    // Con DNI registrado, la ficha la administra el personal: no se sobrescribe desde la cuenta.
+    if (actual.dni) return;
     const cambios = {};
     if (user.displayName && actual.nombreCompleto !== user.displayName) cambios.nombreCompleto = user.displayName;
     if (correo && actual.correo !== correo) cambios.correo = correo;

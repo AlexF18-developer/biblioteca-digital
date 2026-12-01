@@ -145,16 +145,23 @@ service cloud.firestore {
       // El personal ve a todos; un lector solo su propia ficha (id == uid).
       allow read: if isStaff() || (verified() && request.auth.uid == id);
 
+      // Autorregistro (Gmail): ficha mínima, sin DNI, y con el correo REAL de su cuenta.
       allow create: if (isStaff() && validLector())
         || (verified() && request.auth.uid == id
             && request.resource.data.estadoCuenta == 'activo'
             && request.resource.data.prestamosActivos == 0
-            && request.resource.data.dni == '');
+            && request.resource.data.dni == ''
+            && request.resource.data.correo == request.auth.token.get('email', '').lower());
 
       // Un lector solo puede sincronizar su nombre/correo/teléfono: no puede quitarse una sanción.
+      // El lector NO edita su ficha: solo se sincroniza con su cuenta mientras el personal no haya
+      // registrado su DNI (el correo debe ser el de su cuenta). Con DNI, los datos los maneja el personal.
       // Además puede registrar sus propias cancelaciones (solo sumar, nunca borrar el contador).
       allow update: if (isStaff() && validLector())
-        || (verified() && request.auth.uid == id && changedOnly(['nombreCompleto', 'correo', 'telefono']))
+        || (verified() && request.auth.uid == id
+            && resource.data.dni == ''
+            && changedOnly(['nombreCompleto', 'correo', 'telefono'])
+            && request.resource.data.correo == request.auth.token.get('email', '').lower())
         || (verified() && request.auth.uid == id
             && changedOnly(['cancelacionesVentana', 'cancelacionesConteo'])
             && contadorCancelacionValido(resource.data, request.resource.data));

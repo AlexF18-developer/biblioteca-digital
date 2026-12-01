@@ -61,7 +61,7 @@ Nadie puede darse a sí mismo un rol distinto de `lector` (lo impiden las reglas
 
 | Rol | Puede |
 |-----|-------|
-| `lector` | Ver el catálogo, **reservar** libros (recibe un código) y ver **solo** sus propios préstamos, reservas y ficha. |
+| `lector` | Ver el catálogo, **reservar** libros (recibe un código) y ver **solo** sus propios préstamos y reservas. No edita su ficha: el personal completa su DNI al entregarle el primer libro. |
 | `bibliotecario` | Gestionar libros, categorías, lectores y préstamos. |
 | `admin` | Todo lo anterior + asignar roles, borrar historial y cargar el seed. |
 

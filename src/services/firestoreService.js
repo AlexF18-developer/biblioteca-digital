@@ -440,6 +440,9 @@ export async function registrarPrestamo({ libroId, lectorId, diasPrestamo = DIAS
     if (lector.estadoCuenta !== 'activo') {
       throw new ServiceError(`${lector.nombreCompleto} tiene la cuenta sancionada y no puede recibir préstamos.`);
     }
+    if (!lector.dni) {
+      throw new ServiceError(`Completa los datos de ${lector.nombreCompleto} (DNI) en Lectores antes de entregarle un libro.`, 'validation');
+    }
     // El contador se lee dentro de la transacción: este límite sí es atómico.
     const motivo = motivoNoPrestar({ historial, libroId, prestamosActivos: lector.prestamosActivos ?? 0 });
     if (motivo) throw new ServiceError(motivo);
@@ -853,6 +856,9 @@ export async function entregarReserva(codigoTexto, diasPrestamo = DIAS_PRESTAMO_
     const lector = lectorSnap.data();
     if (lector.estadoCuenta !== 'activo') {
       throw new ServiceError(`${lector.nombreCompleto} tiene la cuenta sancionada: cancela la reserva para liberar el ejemplar.`);
+    }
+    if (!lector.dni) {
+      throw new ServiceError(`Primero completa los datos de ${lector.nombreCompleto} (DNI): pídeselos y usa "Completar datos".`, 'validation');
     }
     const motivo = motivoNoPrestar({ historial, libroId, prestamosActivos: lector.prestamosActivos ?? 0 });
     if (motivo) throw new ServiceError(`${motivo} Cancela la reserva para liberar el ejemplar.`);
