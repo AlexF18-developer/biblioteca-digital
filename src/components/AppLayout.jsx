@@ -13,6 +13,7 @@ const PAGE_META = {
   '/prestamos': { title: 'Préstamos', subtitle: 'Salidas, devoluciones y renovaciones', placeholder: 'Buscar por libro o lector…' },
   '/lectores': { title: 'Lectores', subtitle: 'Socios registrados de la biblioteca', placeholder: 'Buscar por nombre, DNI o correo…' },
   '/categorias': { title: 'Categorías', subtitle: 'Géneros y áreas temáticas', placeholder: 'Buscar categoría…' },
+  '/reservas': { title: 'Reservas', subtitle: 'Mostrador: entrega de libros reservados por código', placeholder: 'Buscar por código, libro o lector…' },
   '/dashboard': { title: 'Dashboard', subtitle: 'Resumen de la biblioteca en tiempo real', placeholder: null },
   '/usuarios': { title: 'Usuarios y roles', subtitle: 'Quién puede hacer qué en el sistema', placeholder: 'Buscar por nombre, correo o rol…' },
 };
@@ -20,6 +21,7 @@ const PAGE_META = {
 const LECTOR_META = {
   '/catalogo': { title: 'Catálogo', subtitle: 'Explora la colección de la biblioteca', placeholder: 'Buscar por título, autor, ISBN o editorial…' },
   '/prestamos': { title: 'Mis préstamos', subtitle: 'Tus libros prestados y su fecha de devolución', placeholder: 'Buscar por libro…' },
+  '/reservas': { title: 'Mis reservas', subtitle: 'Tus códigos para recoger libros en la biblioteca', placeholder: 'Buscar por código o libro…' },
 };
 
 function ConnectionBanner() {

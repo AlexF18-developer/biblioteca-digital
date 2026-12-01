@@ -2,6 +2,7 @@ import {
   Timestamp,
   collection,
   doc,
+  getDoc,
   getDocs,
   limit,
   onSnapshot,
@@ -17,6 +18,8 @@ import { buildSeedData } from '../data/seedData';
 import { buildOpenLibraryCoverUrl } from '../utils/covers';
 import { addDays, toDate } from '../utils/format';
 import { MAX_PRESTAMOS_POR_LECTOR, MAX_RENOVACIONES, estadoEfectivo, motivoNoPrestar, motivoNoRenovar } from '../utils/prestamoRules';
+import { HORAS_RESERVA, generarCodigo, motivoNoReservar, normalizarCodigo } from '../utils/reservaRules';
+import { DESCRIPCIONES } from '../data/descripciones';
 import { formatIsbn, onlyDigits } from '../utils/validators';
 
 export { MAX_PRESTAMOS_POR_LECTOR, MAX_RENOVACIONES, estadoEfectivo };
@@ -27,6 +30,7 @@ export const COLLECTIONS = Object.freeze({
   PRESTAMOS: 'prestamos',
   CATEGORIAS: 'categorias',
   USUARIOS: 'usuarios',
+  RESERVAS: 'reservas',
   UNICOS: 'unicos',
 });
 
@@ -201,7 +205,32 @@ function sanitizeLibro(data) {
     anioPublicacion,
     portadaUrl: resolvePortadaUrl(data.portadaUrl, isbnDigits),
     stockTotal: requireInt(data.stockTotal, 'Stock total', 1),
+    descripcion: sanitizeDescripcion(data.descripcion),
   };
+}
+
+export const MAX_DESCRIPCION = 1500;
+
+/** Descripción opcional: texto plano, sin espacios sobrantes y con tope de longitud. */
+function sanitizeDescripcion(value) {
+  const texto = String(value ?? '').replace(/\s+/g, ' ').trim();
+  if (texto.length > MAX_DESCRIPCION) {
+    throw new ServiceError(`La descripción no puede superar los ${MAX_DESCRIPCION} caracteres.`, 'validation');
+  }
+  return texto;
+}
+
+/**
+ * Agrega las descripciones de muestra a los libros del seed que aún no tienen una
+ * (para bases cargadas antes de que existiera el campo). No toca descripciones escritas a mano.
+ */
+export async function completarDescripciones(libros) {
+  const pendientes = libros.filter((libro) => DESCRIPCIONES[libro.id] && !libro.descripcion);
+  if (pendientes.length === 0) return 0;
+  const batch = writeBatch(db);
+  pendientes.forEach((libro) => batch.update(docRef(COLLECTIONS.LIBROS, libro.id), { descripcion: DESCRIPCIONES[libro.id] }));
+  await batch.commit();
+  return pendientes.length;
 }
 
 export async function crearLibro(data) {
@@ -570,4 +599,158 @@ export async function cambiarRolUsuario(uid, rol) {
     tx.update(usuarioRef, { rol, rolActualizadoPor: auth.currentUser?.uid ?? null, rolActualizadoEn: serverTimestamp() });
     if (esPersonal && lectorSnap.exists()) tx.delete(lectorRef);
   });
+}
+
+/* ------------------------------------------------------------------ */
+/* RESERVAS (el lector aparta un ejemplar y recibe un código)          */
+/* ------------------------------------------------------------------ */
+/*
+ * reservas/{codigo}: el código es el ID del documento, así es único por construcción.
+ * Crear una reserva descuenta 1 de stockDisponible en la MISMA transacción (el ejemplar queda
+ * apartado). Cancelarla lo devuelve. Entregarla la convierte en préstamo sin volver a tocar el stock.
+ * firestore.rules exige que reserva y stock cambien juntos.
+ */
+
+const reservaRef = (codigo) => docRef(COLLECTIONS.RESERVAS, codigo);
+
+/** El lector actual reserva un ejemplar. Devuelve el código generado. */
+export async function crearReserva(libroId) {
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw new ServiceError('Inicia sesión para reservar.', 'unauthenticated');
+  requireText(libroId, 'Libro');
+
+  // Consultas previas (las transacciones web no admiten consultas). Las reglas solo dejan ver lo propio.
+  const [reservasSnap, prestamosSnap] = await Promise.all([
+    getDocs(query(colRef(COLLECTIONS.RESERVAS), where('lectorId', '==', uid))),
+    getDocs(query(colRef(COLLECTIONS.PRESTAMOS), where('lectorId', '==', uid))),
+  ]);
+  const reservas = reservasSnap.docs.map((d) => d.data());
+  const prestamos = prestamosSnap.docs.map((d) => d.data());
+
+  for (let intento = 0; intento < 3; intento += 1) {
+    const codigo = generarCodigo();
+    const libroRef = docRef(COLLECTIONS.LIBROS, libroId);
+    const lectorRef = docRef(COLLECTIONS.LECTORES, uid);
+    try {
+      await runTransaction(db, async (tx) => {
+        const [libroSnap, lectorSnap, reservaSnap] = await Promise.all([
+          tx.get(libroRef),
+          tx.get(lectorRef),
+          tx.get(reservaRef(codigo)),
+        ]);
+        if (reservaSnap.exists()) throw new ServiceError('codigo-repetido', 'retry');
+        if (!libroSnap.exists()) throw new ServiceError('El libro ya no existe.', 'not-found');
+        if (!lectorSnap.exists()) throw new ServiceError('Tu ficha de lector aún no está lista. Vuelve a iniciar sesión.', 'not-found');
+
+        const libro = libroSnap.data();
+        const motivo = motivoNoReservar({
+          libroId,
+          reservas,
+          prestamos,
+          stockDisponible: libro.stockDisponible ?? 0,
+          estadoCuenta: lectorSnap.data().estadoCuenta,
+        });
+        if (motivo) throw new ServiceError(motivo);
+
+        const nuevoStock = libro.stockDisponible - 1;
+        tx.set(reservaRef(codigo), {
+          codigo,
+          libroId,
+          lectorId: uid,
+          estado: 'pendiente',
+          creadaEn: serverTimestamp(),
+          expiraEn: Timestamp.fromMillis(Date.now() + HORAS_RESERVA * 60 * 60 * 1000),
+        });
+        tx.update(libroRef, { stockDisponible: nuevoStock, estado: estadoLibro(nuevoStock), ultimaReserva: codigo });
+      });
+      return codigo;
+    } catch (error) {
+      if (error?.code !== 'retry') throw error;
+    }
+  }
+  throw new ServiceError('No se pudo generar un código de reserva. Inténtalo de nuevo.');
+}
+
+/** Cancela una reserva pendiente (el lector la suya; el personal cualquiera) y devuelve el ejemplar. */
+export async function cancelarReserva(codigoTexto) {
+  const codigo = normalizarCodigo(codigoTexto);
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(reservaRef(codigo));
+    if (!snap.exists()) throw new ServiceError(`No existe la reserva ${codigo}.`, 'not-found');
+    const reserva = snap.data();
+    if (reserva.estado !== 'pendiente') throw new ServiceError('Esta reserva ya no está pendiente.');
+
+    const libroRef = docRef(COLLECTIONS.LIBROS, reserva.libroId);
+    const libroSnap = await tx.get(libroRef);
+
+    tx.update(reservaRef(codigo), {
+      estado: 'cancelada',
+      canceladaPor: auth.currentUser?.uid ?? null,
+      canceladaEn: serverTimestamp(),
+    });
+    if (libroSnap.exists()) {
+      const libro = libroSnap.data();
+      const nuevoStock = Math.min((libro.stockDisponible ?? 0) + 1, libro.stockTotal ?? 0);
+      tx.update(libroRef, { stockDisponible: nuevoStock, estado: estadoLibro(nuevoStock), ultimaReserva: codigo });
+    }
+  });
+}
+
+/**
+ * Mostrador: el bibliotecario ingresa el código y la reserva se convierte en préstamo.
+ * El ejemplar ya estaba apartado, así que el stock no se vuelve a descontar.
+ */
+export async function entregarReserva(codigoTexto, diasPrestamo = DIAS_PRESTAMO_DEFAULT) {
+  const codigo = normalizarCodigo(codigoTexto);
+  const dias = requireInt(diasPrestamo, 'Días de préstamo', 1);
+  if (dias > 60) throw new ServiceError('El préstamo no puede superar los 60 días.', 'validation');
+
+  const previa = await getDoc(reservaRef(codigo));
+  if (!previa.exists()) throw new ServiceError(`No existe la reserva ${codigo}.`, 'not-found');
+  const { lectorId, libroId } = previa.data();
+
+  const historialSnap = await getDocs(query(colRef(COLLECTIONS.PRESTAMOS), where('lectorId', '==', lectorId)));
+  const historial = historialSnap.docs.map((d) => d.data());
+
+  const prestamoRef = doc(colRef(COLLECTIONS.PRESTAMOS));
+  await runTransaction(db, async (tx) => {
+    const lectorRef = docRef(COLLECTIONS.LECTORES, lectorId);
+    const [reservaSnap, lectorSnap, libroSnap] = await Promise.all([
+      tx.get(reservaRef(codigo)),
+      tx.get(lectorRef),
+      tx.get(docRef(COLLECTIONS.LIBROS, libroId)),
+    ]);
+    if (!reservaSnap.exists()) throw new ServiceError(`No existe la reserva ${codigo}.`, 'not-found');
+    if (reservaSnap.data().estado !== 'pendiente') throw new ServiceError('Esta reserva ya fue entregada o cancelada.');
+    if (!lectorSnap.exists()) throw new ServiceError('El lector de esta reserva ya no existe.', 'not-found');
+    if (!libroSnap.exists()) throw new ServiceError('El libro de esta reserva ya no existe.', 'not-found');
+
+    const lector = lectorSnap.data();
+    if (lector.estadoCuenta !== 'activo') {
+      throw new ServiceError(`${lector.nombreCompleto} tiene la cuenta sancionada: cancela la reserva para liberar el ejemplar.`);
+    }
+    const motivo = motivoNoPrestar({ historial, libroId, prestamosActivos: lector.prestamosActivos ?? 0 });
+    if (motivo) throw new ServiceError(`${motivo} Cancela la reserva para liberar el ejemplar.`);
+
+    tx.set(prestamoRef, {
+      libroId,
+      lectorId,
+      fechaPrestamo: serverTimestamp(),
+      fechaLimite: Timestamp.fromDate(addDays(new Date(), dias)),
+      fechaDevolucion: null,
+      renovaciones: 0,
+      observaciones: `Entregado por reserva ${codigo}`,
+      estado: 'activo',
+      registradoPor: auth.currentUser?.uid ?? null,
+      reservaCodigo: codigo,
+    });
+    tx.update(reservaRef(codigo), {
+      estado: 'entregada',
+      prestamoId: prestamoRef.id,
+      entregadaPor: auth.currentUser?.uid ?? null,
+      entregadaEn: serverTimestamp(),
+    });
+    tx.update(lectorRef, { prestamosActivos: (lector.prestamosActivos ?? 0) + 1 });
+  });
+  return prestamoRef.id;
 }

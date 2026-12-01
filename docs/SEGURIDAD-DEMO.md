@@ -16,6 +16,7 @@ Todos son gratuitos (no requieren plan Blaze). Ejecuta `npm install`, `npm test`
 | 10 | Datos personales (DNI, teléfono, dirección) visibles solo para el personal; cada lector ve solo su ficha | Ley 29733 | Inicia sesión como lector: no aparece "Lectores" y las reglas niegan la lectura | `firestore.rules`, `LibraryDataProvider.jsx` |
 | 11 | Nadie puede autoasignarse un rol ni cambiar el suyo; los cambios de rol registran quién y cuándo | M-06 | Pantalla Usuarios: tu propio selector está bloqueado; mira `rolActualizadoPor` en Firestore | `firestore.rules`, `firestoreService.js` |
 | 12 | ISBN y DNI únicos de forma atómica (índice `unicos/`) | Integridad | Intenta registrar un libro con un ISBN existente | `firestoreService.js` |
+| 13 | Reservas: el lector solo aparta stock junto con SU reserva y no puede marcarla como entregada | Integridad / M-01 | Rules Playground: `update` en `/libros/<id>` como lector cambiando solo `stockDisponible` → **Denegado** | `firestore.rules` (`cambioPorReserva`) |
 
 ## Demostrar las reglas por rol
 

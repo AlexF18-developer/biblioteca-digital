@@ -19,7 +19,10 @@ const EMPTY_FORM = {
   anioPublicacion: '',
   stockTotal: 1,
   portadaUrl: '',
+  descripcion: '',
 };
+
+const MAX_DESCRIPCION = 1500;
 
 function validate(form) {
   const errors = {};
@@ -33,6 +36,7 @@ function validate(form) {
   const stock = Number(form.stockTotal);
   if (!Number.isInteger(stock) || stock < 1 || stock > 999) errors.stockTotal = 'Entero entre 1 y 999.';
   if (form.portadaUrl.trim() && !isHttpsUrl(form.portadaUrl.trim())) errors.portadaUrl = 'La URL debe empezar con https://';
+  if ((form.descripcion ?? '').trim().length > MAX_DESCRIPCION) errors.descripcion = `Máximo ${MAX_DESCRIPCION} caracteres.`;
   return errors;
 }
 
@@ -135,12 +139,23 @@ function BookForm({ libro, onClose, saving, setSaving }) {
         <div className="flex items-end">
           {isEdit && (
             <p className="rounded-xl bg-paper-2 px-3 py-2.5 text-xs text-ink-soft">
-              {prestados} prestado(s) · {libro.stockDisponible} disponible(s)
+              {prestados} prestado(s) o reservado(s) · {libro.stockDisponible} disponible(s)
             </p>
           )}
         </div>
         <Field label="URL de portada (opcional)" error={errors.portadaUrl} className="sm:col-span-2">
           <input className="input" value={form.portadaUrl} onChange={update('portadaUrl')} placeholder="https://…" />
+        </Field>
+        <Field label="Descripción (opcional)" error={errors.descripcion} className="sm:col-span-2">
+          <textarea
+            className="input min-h-24 resize-y"
+            value={form.descripcion ?? ''}
+            onChange={update('descripcion')}
+            placeholder="¿De qué trata el libro? Un resumen breve ayuda a los lectores a decidir."
+            maxLength={MAX_DESCRIPCION}
+            rows={4}
+          />
+          <span className="mt-1 block text-right text-xs text-ink-muted tabular-nums">{(form.descripcion ?? '').length}/{MAX_DESCRIPCION}</span>
         </Field>
       </div>
     </form>

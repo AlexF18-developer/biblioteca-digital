@@ -2,7 +2,7 @@ rules_version = '2';
 
 // Reglas por rol para Books & Pages.
 // Roles (campo "rol" en usuarios/{uid}): 'lector' | 'bibliotecario' | 'admin'.
-// - lector: ve el catálogo y SOLO sus propios préstamos y su ficha de lector.
+// - lector: ve el catálogo, SOLO sus propios préstamos/reservas y su ficha; puede reservar.
 // - bibliotecario: gestiona libros, categorías, lectores y préstamos.
 // - admin: todo lo anterior + asigna roles y elimina historial.
 // El primer admin se asigna a mano en la consola (ver README).
@@ -38,6 +38,14 @@ service cloud.firestore {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
     }
 
+    function reservaDoc(codigo) {
+      return /databases/$(database)/documents/reservas/$(codigo);
+    }
+
+    function libroDoc(libroId) {
+      return /databases/$(database)/documents/libros/$(libroId);
+    }
+
     // ---------------- usuarios (roles) ----------------
     match /usuarios/{uid} {
       allow read: if verified() && (request.auth.uid == uid || isAdmin());
@@ -62,13 +70,36 @@ service cloud.firestore {
 
     // ---------------- libros ----------------
     match /libros/{id} {
+      function stockValido() {
+        return request.resource.data.stockTotal is number
+          && request.resource.data.stockDisponible is number
+          && request.resource.data.stockDisponible >= 0
+          && request.resource.data.stockDisponible <= request.resource.data.stockTotal
+          && request.resource.data.estado in ['disponible', 'agotado'];
+      }
+
+      // Un lector solo mueve el stock en -1/+1 JUNTO con su propia reserva (crearla o cancelarla).
+      function cambioPorReserva() {
+        return verified()
+          && changedOnly(['stockDisponible', 'estado', 'ultimaReserva'])
+          && request.resource.data.stockTotal == resource.data.stockTotal
+          && (
+            (request.resource.data.stockDisponible == resource.data.stockDisponible - 1
+              && !exists(reservaDoc(request.resource.data.ultimaReserva))
+              && getAfter(reservaDoc(request.resource.data.ultimaReserva)).data.lectorId == request.auth.uid
+              && getAfter(reservaDoc(request.resource.data.ultimaReserva)).data.libroId == id
+              && getAfter(reservaDoc(request.resource.data.ultimaReserva)).data.estado == 'pendiente')
+            || (request.resource.data.stockDisponible == resource.data.stockDisponible + 1
+              && get(reservaDoc(request.resource.data.ultimaReserva)).data.lectorId == request.auth.uid
+              && get(reservaDoc(request.resource.data.ultimaReserva)).data.libroId == id
+              && get(reservaDoc(request.resource.data.ultimaReserva)).data.estado == 'pendiente'
+              && getAfter(reservaDoc(request.resource.data.ultimaReserva)).data.estado == 'cancelada')
+          );
+      }
+
       allow read: if verified();
-      allow create, update: if isStaff()
-        && request.resource.data.stockTotal is number
-        && request.resource.data.stockDisponible is number
-        && request.resource.data.stockDisponible >= 0
-        && request.resource.data.stockDisponible <= request.resource.data.stockTotal
-        && request.resource.data.estado in ['disponible', 'agotado'];
+      allow create: if isStaff() && stockValido();
+      allow update: if (isStaff() && stockValido()) || (cambioPorReserva() && stockValido());
       allow delete: if isStaff();
     }
 
@@ -107,6 +138,38 @@ service cloud.firestore {
         && request.resource.data.estado in ['activo', 'devuelto', 'atrasado'];
       // Solo el admin borra historial, y solo préstamos ya devueltos.
       allow delete: if isAdmin() && resource.data.estado == 'devuelto';
+    }
+
+    // ---------------- reservas (el ID del documento es el código, p. ej. BP-7K3Q9X) ----------------
+    match /reservas/{codigo} {
+      // get: también sobre un código aún inexistente (la app comprueba que el código generado esté libre).
+      allow get: if isStaff() || (verified() && (resource == null || resource.data.lectorId == request.auth.uid));
+      allow list: if isStaff() || (verified() && resource.data.lectorId == request.auth.uid);
+
+      // El lector crea SU reserva, con cuenta activa, plazo máx. ~48 h y descontando 1 ejemplar a la vez.
+      allow create: if verified()
+        && codigo.matches('^BP-[A-HJKMNP-Z2-9]{6}$')
+        && request.resource.data.codigo == codigo
+        && request.resource.data.lectorId == request.auth.uid
+        && request.resource.data.estado == 'pendiente'
+        && request.resource.data.keys().hasOnly(['codigo', 'libroId', 'lectorId', 'estado', 'creadaEn', 'expiraEn'])
+        && request.resource.data.expiraEn is timestamp
+        && request.resource.data.expiraEn < request.time + duration.value(49, 'h')
+        && get(/databases/$(database)/documents/lectores/$(request.auth.uid)).data.estadoCuenta == 'activo'
+        && getAfter(libroDoc(request.resource.data.libroId)).data.ultimaReserva == codigo
+        && getAfter(libroDoc(request.resource.data.libroId)).data.stockDisponible
+           == get(libroDoc(request.resource.data.libroId)).data.stockDisponible - 1;
+
+      // El personal entrega o cancela; el lector solo puede cancelar la suya (y el ejemplar vuelve al stock).
+      allow update: if isStaff()
+        || (verified() && resource.data.lectorId == request.auth.uid
+            && resource.data.estado == 'pendiente'
+            && request.resource.data.estado == 'cancelada'
+            && changedOnly(['estado', 'canceladaPor', 'canceladaEn'])
+            && getAfter(libroDoc(resource.data.libroId)).data.stockDisponible
+               == get(libroDoc(resource.data.libroId)).data.stockDisponible + 1);
+
+      allow delete: if false;
     }
 
     // ---------------- índice de valores únicos (ISBN, DNI) ----------------

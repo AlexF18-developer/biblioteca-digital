@@ -1,6 +1,7 @@
 import { Timestamp } from 'firebase/firestore';
 import { buildOpenLibraryCoverUrl } from '../utils/covers';
 import { addDays } from '../utils/format';
+import { DESCRIPCIONES } from './descripciones';
 
 const CATEGORIAS = [
   { id: 'cat-tecnologia', nombre: 'Tecnología', descripcion: 'Programación, ingeniería de software y ciencias de la computación.', iconoUrl: '#4F46E5', activo: true },
@@ -137,6 +138,7 @@ export function buildSeedData(now = new Date()) {
     const stockDisponible = libro.stockTotal - countBy('libroId', libro.id);
     return {
       ...libro,
+      descripcion: DESCRIPCIONES[libro.id] ?? '',
       portadaUrl: buildOpenLibraryCoverUrl(libro.isbn),
       stockDisponible,
       estado: stockDisponible > 0 ? 'disponible' : 'agotado',

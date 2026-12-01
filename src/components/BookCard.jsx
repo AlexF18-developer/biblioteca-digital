@@ -1,11 +1,14 @@
 import { motion } from 'framer-motion';
-import { BookMarked, Pencil, Trash2 } from 'lucide-react';
+import { BookMarked, BookmarkCheck, BookmarkPlus, Pencil, Trash2 } from 'lucide-react';
 import { getCategoriaColor } from '../utils/categoria';
 import { fadeUpItem } from '../utils/motion';
 import BookCover from './BookCover';
 
-/** `canManage`: solo el personal ve los botones de editar, eliminar y prestar. */
-export default function BookCard({ libro, categoria, onLend, onEdit, onDelete, canManage = false }) {
+/**
+ * `canManage`: el personal ve editar, eliminar y prestar. El lector ve "Reservar".
+ * `reservaPendiente`: reserva activa del lector actual para este libro (si existe).
+ */
+export default function BookCard({ libro, categoria, onLend, onEdit, onDelete, onOpen, onReserve, reservaPendiente, canManage = false }) {
   const color = getCategoriaColor(categoria);
   const disponible = (libro.stockDisponible ?? 0) > 0;
   const ratio = libro.stockTotal > 0 ? (libro.stockDisponible / libro.stockTotal) * 100 : 0;
@@ -19,9 +22,16 @@ export default function BookCard({ libro, categoria, onLend, onEdit, onDelete, c
       className="group flex flex-col overflow-hidden rounded-2xl border border-line/70 bg-card shadow-[var(--shadow-soft)] transition-shadow duration-300 hover:shadow-[var(--shadow-lift)]"
     >
       <div className="relative aspect-[2/3] overflow-hidden bg-paper-2">
-        <motion.div className="h-full w-full" whileHover={{ scale: 1.05 }} transition={{ duration: 0.5 }}>
+        <motion.button
+          type="button"
+          onClick={() => onOpen?.(libro)}
+          className="h-full w-full cursor-pointer"
+          whileHover={{ scale: 1.05 }}
+          transition={{ duration: 0.5 }}
+          aria-label={`Ver detalle de ${libro.titulo}`}
+        >
           <BookCover libro={libro} />
-        </motion.div>
+        </motion.button>
 
         <span
           className={`badge absolute bottom-3 left-3 shadow-sm backdrop-blur ${
@@ -52,9 +62,21 @@ export default function BookCard({ libro, categoria, onLend, onEdit, onDelete, c
               {categoria.nombre}
             </span>
           )}
-          <h3 className="line-clamp-2 text-lg leading-snug font-semibold text-ink">{libro.titulo}</h3>
+          <h3 className="line-clamp-2 text-lg leading-snug font-semibold text-ink">
+            <button type="button" onClick={() => onOpen?.(libro)} className="text-left hover:text-accent-dark hover:underline">
+              {libro.titulo}
+            </button>
+          </h3>
           <p className="mt-0.5 line-clamp-1 text-sm text-ink-soft">{libro.autor}</p>
           <p className="mt-1 text-xs text-ink-muted">{libro.editorial} · {libro.anioPublicacion}</p>
+          {libro.descripcion && (
+            <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-ink-soft">
+              {libro.descripcion}
+            </p>
+          )}
+          <button type="button" onClick={() => onOpen?.(libro)} className="mt-1 text-xs font-medium text-accent hover:underline">
+            Ver detalle
+          </button>
         </div>
 
         <div className="mt-auto">
@@ -77,10 +99,16 @@ export default function BookCard({ libro, categoria, onLend, onEdit, onDelete, c
             <BookMarked className="h-4 w-4" />
             {disponible ? 'Prestar' : 'Sin stock'}
           </button>
+        ) : reservaPendiente ? (
+          <button type="button" onClick={() => onReserve(libro)} className="btn-ghost w-full" title="Ver tu código de reserva">
+            <BookmarkCheck className="h-4 w-4 text-moss" />
+            Reservado · <span className="font-mono">{reservaPendiente.codigo}</span>
+          </button>
         ) : (
-          <p className="text-center text-xs text-ink-muted">
-            {disponible ? 'Solicítalo en el mostrador de la biblioteca' : 'Sin ejemplares por ahora'}
-          </p>
+          <button type="button" onClick={() => onReserve(libro)} disabled={!disponible} className="btn-primary w-full">
+            <BookmarkPlus className="h-4 w-4" />
+            {disponible ? 'Reservar' : 'Sin ejemplares por ahora'}
+          </button>
         )}
       </div>
     </motion.article>

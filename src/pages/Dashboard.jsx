@@ -149,7 +149,8 @@ class DashboardBoundary extends Component {
 /* ------------------------------------------------------------------ */
 
 function DashboardContent() {
-  const { libros, lectores, prestamos, librosById, lectoresById } = useLibraryData();
+  const { libros, lectores, prestamos, reservas, librosById, lectoresById } = useLibraryData();
+  const reservasAbiertas = reservas.filter((r) => r.estado === 'pendiente' || r.estado === 'vencida').length;
 
   const stats = useMemo(() => {
     const nombreLibro = (id) => librosById.get(id)?.titulo ?? 'Libro eliminado';
@@ -177,7 +178,7 @@ function DashboardContent() {
     <div className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi icon={BookCopy} label="Ejemplares prestados" value={r.prestados} detail={`${r.ocupacion}% de ${r.ejemplares} ejemplares · ${r.titulos} títulos`} tone="accent" />
-        <Kpi icon={ArrowLeftRight} label="Préstamos activos" value={r.activos} detail={`${r.devueltos} devueltos en el historial`} tone="moss" />
+        <Kpi icon={ArrowLeftRight} label="Préstamos activos" value={r.activos} detail={`${reservasAbiertas} reserva(s) por entregar · ${r.devueltos} devueltos`} tone="moss" />
         <Kpi icon={AlertTriangle} label="Préstamos atrasados" value={r.atrasados} detail={r.atrasados > 0 ? 'Requieren seguimiento' : 'Todo al día'} tone={r.atrasados > 0 ? 'danger' : 'ink'} />
         <Kpi icon={Users} label="Lectores" value={r.lectores} detail={`${r.sancionados} sancionado(s) · ${r.agotados} título(s) agotado(s)`} />
       </div>

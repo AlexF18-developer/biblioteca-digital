@@ -8,6 +8,7 @@ import Dashboard from './pages/Dashboard';
 import Lectores from './pages/Lectores';
 import Login from './pages/Login';
 import Prestamos from './pages/Prestamos';
+import Reservas from './pages/Reservas';
 import Usuarios from './pages/Usuarios';
 
 const STAFF = ['bibliotecario', 'admin'];
@@ -34,6 +35,7 @@ export default function App() {
         <Route path="/dashboard" element={<RoleRoute allow={STAFF}><Dashboard /></RoleRoute>} />
         <Route path="/catalogo" element={<Catalogo />} />
         <Route path="/prestamos" element={<Prestamos />} />
+        <Route path="/reservas" element={<Reservas />} />
         <Route path="/lectores" element={<RoleRoute allow={STAFF}><Lectores /></RoleRoute>} />
         <Route path="/categorias" element={<RoleRoute allow={STAFF}><Categorias /></RoleRoute>} />
         <Route path="/usuarios" element={<RoleRoute allow={ADMIN}><Usuarios /></RoleRoute>} />

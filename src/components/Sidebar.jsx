@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowLeftRight, BarChart3, BookOpen, LayoutGrid, ShieldCheck, Tags, Users, X } from 'lucide-react';
+import { ArrowLeftRight, BarChart3, BookOpen, LayoutGrid, Ticket, ShieldCheck, Tags, Users, X } from 'lucide-react';
 import { Link, NavLink, useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth, useLibraryData } from '../hooks/useAppContext';
 import { getCategoriaColor } from '../utils/categoria';
@@ -10,6 +10,7 @@ const NAV_ITEMS = [
   { to: '/dashboard', label: 'Dashboard', icon: BarChart3, countKey: null, roles: ['bibliotecario', 'admin'] },
   { to: '/catalogo', label: 'Catálogo', icon: LayoutGrid, countKey: 'libros', roles: ['lector', 'bibliotecario', 'admin'] },
   { to: '/prestamos', label: 'Préstamos', lectorLabel: 'Mis préstamos', icon: ArrowLeftRight, countKey: 'prestamosAbiertos', roles: ['lector', 'bibliotecario', 'admin'] },
+  { to: '/reservas', label: 'Reservas', lectorLabel: 'Mis reservas', icon: Ticket, countKey: 'reservasAbiertas', roles: ['lector', 'bibliotecario', 'admin'] },
   { to: '/lectores', label: 'Lectores', icon: Users, countKey: 'lectores', roles: ['bibliotecario', 'admin'] },
   { to: '/categorias', label: 'Categorías', icon: Tags, countKey: 'categorias', roles: ['bibliotecario', 'admin'] },
   { to: '/usuarios', label: 'Usuarios y roles', icon: ShieldCheck, countKey: null, roles: ['admin'] },
@@ -30,7 +31,7 @@ function Brand() {
 }
 
 function SidebarContent({ onNavigate }) {
-  const { libros, lectores, prestamos, categorias } = useLibraryData();
+  const { libros, lectores, prestamos, categorias, reservas } = useLibraryData();
   const { rol, isStaff, isAdmin } = useAuth();
   const navItems = NAV_ITEMS.filter((item) => item.roles.includes(rol ?? 'lector'));
   const location = useLocation();
@@ -42,6 +43,7 @@ function SidebarContent({ onNavigate }) {
     lectores: lectores.length,
     categorias: categorias.length,
     prestamosAbiertos: prestamos.filter((p) => p.estado !== 'devuelto').length,
+    reservasAbiertas: reservas.filter((r) => r.estado === 'pendiente' || r.estado === 'vencida').length,
   };
   const categoriasActivas = categorias.filter((c) => c.activo);
 

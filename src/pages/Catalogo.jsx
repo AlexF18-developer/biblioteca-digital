@@ -1,16 +1,19 @@
 import { AnimatePresence, LayoutGroup, motion } from 'framer-motion';
-import { BookCopy, BookOpen, Library, Plus, SearchX } from 'lucide-react';
+import { BookCopy, BookOpen, Library, Loader2, Plus, SearchX, Sparkles } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useOutletContext, useSearchParams } from 'react-router-dom';
 import bannerUrl from '../assets/banner-editorial.svg';
 import BookCard from '../components/BookCard';
+import BookDetailModal from '../components/BookDetailModal';
 import BookModal from '../components/BookModal';
 import ConfirmDialog from '../components/ConfirmDialog';
 import EmptyState from '../components/EmptyState';
 import LoanModal from '../components/LoanModal';
+import ReservaModal from '../components/ReservaModal';
 import SeedButton from '../components/SeedButton';
 import { useAuth, useLibraryData, useToast } from '../hooks/useAppContext';
-import { eliminarLibro, getErrorMessage } from '../services/firestoreService';
+import { DESCRIPCIONES } from '../data/descripciones';
+import { completarDescripciones, eliminarLibro, getErrorMessage } from '../services/firestoreService';
 import { getCategoriaColor } from '../utils/categoria';
 import { normalizeText } from '../utils/format';
 import { staggerContainer } from '../utils/motion';
@@ -75,7 +78,7 @@ function Hero({ libros, prestamos, isStaff }) {
 
 export default function Catalogo() {
   const { search } = useOutletContext();
-  const { libros, prestamos, categorias, categoriasById, loading } = useLibraryData();
+  const { libros, librosById, prestamos, reservas, categorias, categoriasById, loading } = useLibraryData();
   const toast = useToast();
   const { isStaff } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -86,6 +89,31 @@ export default function Catalogo() {
   const [loanModal, setLoanModal] = useState({ open: false, libro: null });
   const [toDelete, setToDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  // Se guarda el id (no el objeto) para que el detalle y la reserva reflejen el stock en vivo.
+  const [detalleId, setDetalleId] = useState(null);
+  const [reservaLibroId, setReservaLibroId] = useState(null);
+  const [completando, setCompletando] = useState(false);
+
+  // Lector: su reserva pendiente por libro (las reglas solo le entregan las suyas).
+  const reservaPorLibro = useMemo(
+    () => new Map(reservas.filter((r) => r.estado === 'pendiente').map((r) => [r.libroId, r])),
+    [reservas],
+  );
+  const sinDescripcion = libros.filter((l) => DESCRIPCIONES[l.id] && !l.descripcion).length;
+  const detalle = detalleId ? librosById.get(detalleId) : null;
+  const libroReserva = reservaLibroId ? librosById.get(reservaLibroId) : null;
+
+  const handleCompletar = async () => {
+    setCompletando(true);
+    try {
+      const total = await completarDescripciones(libros);
+      toast.success('Descripciones agregadas', `${total} libro(s) ahora tienen descripción.`);
+    } catch (error) {
+      toast.error('No se pudieron agregar', getErrorMessage(error));
+    } finally {
+      setCompletando(false);
+    }
+  };
 
   const categoriasActivas = categorias.filter((c) => c.activo);
   const categoriasActivasIds = new Set(categoriasActivas.map((c) => c.id));
@@ -96,7 +124,7 @@ export default function Catalogo() {
       if (categoriaFiltro !== 'todas' && libro.categoriaId !== categoriaFiltro) return false;
       if (disponibilidad !== 'todos' && libro.estado !== disponibilidad) return false;
       if (!term) return true;
-      return normalizeText(`${libro.titulo} ${libro.autor} ${libro.isbn} ${libro.editorial}`).includes(term);
+      return normalizeText(`${libro.titulo} ${libro.autor} ${libro.isbn} ${libro.editorial} ${libro.descripcion ?? ''}`).includes(term);
     });
   }, [libros, categoriaFiltro, disponibilidad, search]);
 
@@ -161,6 +189,11 @@ export default function Catalogo() {
               </button>
             ))}
           </div>
+          {isStaff && sinDescripcion > 0 && (
+            <button type="button" className="btn-ghost shrink-0" onClick={handleCompletar} disabled={completando} title="Agrega la descripción a los libros de muestra que aún no la tienen">
+              {completando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} Completar descripciones ({sinDescripcion})
+            </button>
+          )}
           {isStaff && (
             <button type="button" className="btn-accent shrink-0" onClick={() => setBookModal({ open: true, libro: null })} disabled={categorias.length === 0} title={categorias.length === 0 ? 'Crea primero una categoría' : undefined}>
               <Plus className="h-4 w-4" /> Nuevo libro
@@ -213,6 +246,9 @@ export default function Catalogo() {
                   onLend={(l) => setLoanModal({ open: true, libro: l })}
                   onEdit={(l) => setBookModal({ open: true, libro: l })}
                   onDelete={setToDelete}
+                  onOpen={(l) => setDetalleId(l.id)}
+                  onReserve={(l) => setReservaLibroId(l.id)}
+                  reservaPendiente={isStaff ? null : reservaPorLibro.get(libro.id)}
                   canManage={isStaff}
                 />
               ))}
@@ -223,6 +259,32 @@ export default function Catalogo() {
 
       <BookModal open={bookModal.open} libro={bookModal.libro} onClose={() => setBookModal((s) => ({ ...s, open: false }))} />
       <LoanModal open={loanModal.open} mode="prestar" libro={loanModal.libro} onClose={() => setLoanModal((s) => ({ ...s, open: false }))} />
+      <BookDetailModal
+        open={Boolean(detalle)}
+        libro={detalle}
+        categoria={detalle ? categoriasById.get(detalle.categoriaId) : null}
+        onClose={() => setDetalleId(null)}
+        footer={detalle && (
+          <>
+            <button type="button" className="btn-ghost" onClick={() => setDetalleId(null)}>Cerrar</button>
+            {isStaff ? (
+              <button type="button" className="btn-primary" disabled={(detalle.stockDisponible ?? 0) <= 0} onClick={() => { setDetalleId(null); setLoanModal({ open: true, libro: detalle }); }}>
+                Prestar
+              </button>
+            ) : (
+              <button type="button" className="btn-accent" disabled={!reservaPorLibro.get(detalle.id) && (detalle.stockDisponible ?? 0) <= 0} onClick={() => { setDetalleId(null); setReservaLibroId(detalle.id); }}>
+                {reservaPorLibro.get(detalle.id) ? 'Ver mi reserva' : 'Reservar'}
+              </button>
+            )}
+          </>
+        )}
+      />
+      <ReservaModal
+        open={Boolean(libroReserva)}
+        libro={libroReserva}
+        reserva={libroReserva ? reservaPorLibro.get(libroReserva.id) : null}
+        onClose={() => setReservaLibroId(null)}
+      />
       <ConfirmDialog
         open={Boolean(toDelete)}
         busy={deleting}

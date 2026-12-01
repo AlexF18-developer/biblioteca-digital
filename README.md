@@ -43,10 +43,10 @@ Dependencias añadidas: `firebase`, `lucide-react`, `framer-motion` y `react-rou
 ```bash
 npm install -g firebase-tools   # una sola vez por PC
 firebase login                  # una sola vez por PC
-npm run deploy                  # compila y publica solo Hosting
+npm run deploy                  # compila y publica Hosting + reglas de Firestore
 ```
 
-URL: https://biblioteca-digital-alex.web.app. El despliegue no toca las reglas de Firestore.
+URL: https://biblioteca-digital-alex.web.app. `npm run deploy` también publica `firestore.rules` (Firebase las valida antes y cancela si tienen errores).
 
 ## Primer administrador (una sola vez)
 
@@ -61,7 +61,7 @@ Nadie puede darse a sí mismo un rol distinto de `lector` (lo impiden las reglas
 
 | Rol | Puede |
 |-----|-------|
-| `lector` | Ver el catálogo y **solo** sus propios préstamos y su ficha. |
+| `lector` | Ver el catálogo, **reservar** libros (recibe un código) y ver **solo** sus propios préstamos, reservas y ficha. |
 | `bibliotecario` | Gestionar libros, categorías, lectores y préstamos. |
 | `admin` | Todo lo anterior + asignar roles, borrar historial y cargar el seed. |
 
@@ -84,7 +84,7 @@ src/
 ├── context/                    AuthProvider, ToastProvider, LibraryDataProvider (onSnapshot en tiempo real)
 ├── hooks/useAppContext.js      useAuth, useToast, useLibraryData
 ├── components/                 Navbar, Sidebar, BookCard, BookModal, LoanModal, ProtectedRoute, …
-├── pages/                      Login, Dashboard (personal), Catalogo, Prestamos, Lectores, Categorias, Usuarios (solo admin)
+├── pages/                      Login, Dashboard (personal), Catalogo, Prestamos, Reservas, Lectores, Categorias, Usuarios (solo admin)
 ├── utils/                      Formato, validadores (ISBN-13 con dígito de control), portadas, motion
 └── assets/banner-editorial.svg Ilustración editorial propia
 ```

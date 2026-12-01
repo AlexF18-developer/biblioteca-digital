@@ -18,3 +18,11 @@ Nuevo: pantalla **Usuarios y roles** (solo admin), vista "Mis préstamos" para l
 ## Dashboard (01-12-2026)
 
 Vista de inicio para bibliotecario y admin (`/dashboard`): ejemplares prestados y % de ocupación, préstamos activos y atrasados, lectores y sancionados, préstamos por mes (últimos 6), lista de préstamos atrasados o por vencer en 3 días, y top 5 de libros y lectores con más préstamos. Se actualiza en tiempo real. Cálculos en `src/utils/dashboardStats.js` con 4 pruebas (`npm test` → 19 pruebas).
+
+## Descripciones y reservas con código (01-12-2026)
+
+- **Descripción del libro**: campo opcional (máx. 1500 caracteres) en el formulario, resumen en la tarjeta y ficha de detalle al hacer clic en la portada o el título. Los 75 libros de muestra traen descripción; en bases ya cargadas, el botón **Completar descripciones** las agrega sin tocar las escritas a mano.
+- **Reservas**: el lector pulsa **Reservar** y recibe un código único (`BP-XXXXXX`, sin caracteres ambiguos). El ejemplar queda apartado (−1 de stock) por 48 h. En **Reservas › Mostrador**, el bibliotecario ingresa el código y con **Entregar libro** la reserva se convierte en préstamo. El lector o el personal pueden cancelarla y el ejemplar vuelve al stock.
+- Límites: máx. 2 reservas pendientes, sin reservar con préstamos vencidos, sin duplicar el mismo libro, cuenta activa.
+- **Reglas de Firestore**: un lector solo puede mover el stock en −1/+1 en la misma operación en que crea o cancela SU reserva (`getAfter`), y nunca puede marcarla como entregada.
+- `npm run deploy` ahora publica Hosting **y** `firestore.rules`. Pruebas: `npm test` → 25.
