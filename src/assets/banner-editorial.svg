@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 360" fill="none">
+  <circle cx="400" cy="170" r="150" fill="#EFE2D0"/>
+  <circle cx="470" cy="70" r="36" fill="#E8B79C" opacity="0.7"/>
+  <circle cx="120" cy="300" r="60" fill="#DDE9DF" opacity="0.9"/>
+
+  <!-- estante -->
+  <rect x="150" y="286" width="380" height="12" rx="3" fill="#1F1B16"/>
+  <rect x="160" y="298" width="10" height="40" fill="#1F1B16"/>
+  <rect x="510" y="298" width="10" height="40" fill="#1F1B16"/>
+
+  <!-- lomos -->
+  <rect x="176" y="150" width="34" height="136" rx="3" fill="#2E3A59"/>
+  <rect x="182" y="170" width="22" height="3" fill="#F2D7A6"/>
+  <rect x="182" y="256" width="22" height="3" fill="#F2D7A6"/>
+
+  <rect x="212" y="122" width="28" height="164" rx="3" fill="#B5532F"/>
+  <rect x="218" y="140" width="16" height="40" rx="2" fill="#FFF4EC" opacity="0.85"/>
+
+  <rect x="242" y="168" width="40" height="118" rx="3" fill="#3F6B4F"/>
+  <rect x="248" y="182" width="28" height="3" fill="#F6F1E9"/>
+  <rect x="248" y="190" width="18" height="3" fill="#F6F1E9"/>
+
+  <rect x="284" y="136" width="24" height="150" rx="3" fill="#F2D7A6"/>
+  <rect x="289" y="150" width="14" height="60" rx="2" fill="#8A5A22" opacity="0.7"/>
+
+  <g transform="rotate(14 330 286)">
+    <rect x="314" y="150" width="32" height="136" rx="3" fill="#6B3E5E"/>
+    <rect x="320" y="166" width="20" height="3" fill="#F7E3EE"/>
+  </g>
+
+  <!-- pila horizontal -->
+  <rect x="380" y="262" width="120" height="24" rx="3" fill="#1F1B16"/>
+  <rect x="388" y="270" width="60" height="3" fill="#E8B79C"/>
+  <rect x="388" y="238" width="108" height="24" rx="3" fill="#0F5257"/>
+  <rect x="396" y="246" width="40" height="3" fill="#E3F1EF"/>
+  <rect x="384" y="214" width="114" height="24" rx="3" fill="#E8B79C"/>
+  <rect x="392" y="222" width="70" height="3" fill="#93401F"/>
+
+  <!-- planta -->
+  <path d="M440 214c0-20 6-36 18-44" stroke="#3F6B4F" stroke-width="4" stroke-linecap="round"/>
+  <path d="M458 170c14-4 26 2 30 14-14 4-26-2-30-14z" fill="#3F6B4F"/>
+  <path d="M446 190c-14-6-28-2-34 10 14 6 28 2 34-10z" fill="#5E8C6D"/>
+  <path d="M452 180c4-14 16-22 28-20-4 14-16 22-28 20z" fill="#5E8C6D"/>
+  <rect x="426" y="194" width="30" height="20" rx="4" fill="#B5532F"/>
+
+  <!-- libro abierto -->
+  <g transform="translate(40 150)">
+    <path d="M0 40c30-12 62-10 90 6v84c-28-16-60-18-90-6z" fill="#FFFDF9" stroke="#1F1B16" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M180 40c-30-12-62-10-90 6v84c28-16 60-18 90-6z" fill="#FFFDF9" stroke="#1F1B16" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M16 62c20-6 42-5 60 3M16 80c20-6 42-5 60 3M16 98c20-6 42-5 60 3" stroke="#C9BBA6" stroke-width="3" stroke-linecap="round"/>
+    <path d="M104 65c18-8 40-9 60-3M104 83c18-8 40-9 60-3M104 101c18-8 40-9 60-3" stroke="#C9BBA6" stroke-width="3" stroke-linecap="round"/>
+    <path d="M128 30h14v34l-7-5-7 5z" fill="#B5532F"/>
+  </g>
+
+  <!-- destellos -->
+  <path d="M120 60l5 13 13 5-13 5-5 13-5-13-13-5 13-5z" fill="#B5532F"/>
+  <path d="M520 220l3 8 8 3-8 3-3 8-3-8-8-3 8-3z" fill="#1F1B16"/>
+</svg>

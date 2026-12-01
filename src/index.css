@@ -1,0 +1,81 @@
+@import "tailwindcss";
+
+@theme {
+  --font-serif: "Fraunces", Georgia, "Times New Roman", serif;
+  --font-sans: "Inter", system-ui, "Segoe UI", Roboto, sans-serif;
+
+  --color-paper: #f6f1e9;
+  --color-paper-2: #efe7da;
+  --color-card: #fffdf9;
+  --color-ink: #1f1b16;
+  --color-ink-soft: #5b5249;
+  --color-ink-muted: #8c8278;
+  --color-line: #e4dacb;
+  --color-accent: #b5532f;
+  --color-accent-dark: #93401f;
+  --color-accent-soft: #f3ddd1;
+  --color-moss: #3f6b4f;
+  --color-moss-soft: #dde9df;
+  --color-amber: #a16207;
+  --color-amber-soft: #f6e7c8;
+  --color-danger: #b42318;
+  --color-danger-soft: #fbe2df;
+
+  --shadow-soft: 0 1px 2px rgb(31 27 22 / 0.04), 0 8px 24px -12px rgb(31 27 22 / 0.18);
+  --shadow-lift: 0 2px 4px rgb(31 27 22 / 0.06), 0 22px 40px -18px rgb(31 27 22 / 0.35);
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+  body {
+    @apply bg-paper font-sans text-ink antialiased;
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+  }
+  h1, h2, h3 {
+    @apply font-serif tracking-tight;
+  }
+  ::selection {
+    @apply bg-accent-soft text-ink;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+}
+
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+}
+@utility btn-primary {
+  @apply btn bg-ink text-paper hover:bg-ink/85;
+}
+@utility btn-accent {
+  @apply btn bg-accent text-white hover:bg-accent-dark;
+}
+@utility btn-ghost {
+  @apply btn border border-line bg-card text-ink hover:bg-paper-2;
+}
+@utility btn-danger {
+  @apply btn bg-danger text-white hover:bg-danger/90;
+}
+@utility icon-btn {
+  @apply inline-flex h-9 w-9 items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-paper-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40;
+}
+@utility input {
+  @apply w-full rounded-xl border border-line bg-card px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-muted transition focus:border-accent focus:ring-2 focus:ring-accent/20 focus:outline-none;
+}
+@utility label {
+  @apply mb-1.5 block text-xs font-semibold uppercase tracking-wider text-ink-soft;
+}
+@utility field-error {
+  @apply mt-1 text-xs text-danger;
+}
+@utility card {
+  @apply rounded-2xl border border-line/70 bg-card shadow-[var(--shadow-soft)];
+}
+@utility badge {
+  @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium;
+}
