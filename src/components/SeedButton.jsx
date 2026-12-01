@@ -17,7 +17,7 @@ export default function SeedButton({ variant = 'ghost', className = '' }) {
       const result = await seedDatabase();
       toast.success(
         'Datos iniciales cargados',
-        `${result.categorias} categorías, ${result.libros} libros, ${result.lectores} lectores y ${result.prestamos} préstamos.`,
+        `${result.categorias} categorías, ${result.libros} libros, ${result.lectores} lectores, ${result.prestamos} préstamos y ${result.reservas} reservas.`,
       );
       setConfirmOpen(false);
     } catch (error) {
@@ -46,7 +46,7 @@ export default function SeedButton({ variant = 'ghost', className = '' }) {
         tone="primary"
         title="Cargar datos iniciales"
         confirmLabel="Cargar seed"
-        message="Se crearán categorías, libros con portada, lectores y préstamos de muestra en Firestore. Solo funciona con el catálogo vacío, para no descuadrar datos reales."
+        message="Se crearán categorías, libros con portada y descripción, 20 lectores, 6 meses de préstamos y reservas de muestra. Solo funciona con el catálogo vacío, para no descuadrar datos reales."
         onConfirm={handleSeed}
         onClose={() => setConfirmOpen(false)}
       />

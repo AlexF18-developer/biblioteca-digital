@@ -26,3 +26,12 @@ Vista de inicio para bibliotecario y admin (`/dashboard`): ejemplares prestados 
 - Límites: máx. 2 reservas pendientes, sin reservar con préstamos vencidos, sin duplicar el mismo libro, cuenta activa.
 - **Reglas de Firestore**: un lector solo puede mover el stock en −1/+1 en la misma operación en que crea o cancela SU reserva (`getAfter`), y nunca puede marcarla como entregada.
 - `npm run deploy` ahora publica Hosting **y** `firestore.rules`. Pruebas: `npm test` → 25.
+
+## Seeder de datos de ejemplo ampliados (01-12-2026)
+
+`src/data/seedDemo.js` genera (de forma determinista, siempre igual) 14 lectores más (uno sancionado), ~54 préstamos devueltos repartidos en 5 meses con tendencia creciente, 12 préstamos abiertos (2 atrasados, 2 por vencer en 1–2 días) y 5 reservas (2 pendientes, 1 vencida, 1 entregada, 1 cancelada). Solo usa libros con stock y descuenta lo que presta o reserva, así que el stock y los contadores cuadran.
+
+- Base vacía: **Cargar Datos Iniciales** ahora incluye estos datos.
+- Base ya cargada: **Dashboard › Cargar datos de ejemplo** (solo admin, en desarrollo). Se ejecuta una sola vez.
+- Códigos para probar el mostrador: `BP-4K7MQ2`, `BP-9TZ3HX` (pendientes) y `BP-R6WD8N` (vencida).
+- 6 pruebas nuevas (`npm test` → 31).

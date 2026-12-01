@@ -20,6 +20,7 @@ import { addDays, toDate } from '../utils/format';
 import { MAX_PRESTAMOS_POR_LECTOR, MAX_RENOVACIONES, estadoEfectivo, motivoNoPrestar, motivoNoRenovar } from '../utils/prestamoRules';
 import { HORAS_RESERVA, generarCodigo, motivoNoReservar, normalizarCodigo } from '../utils/reservaRules';
 import { DESCRIPCIONES } from '../data/descripciones';
+import { buildDemoExtra } from '../data/seedDemo';
 import { formatIsbn, onlyDigits } from '../utils/validators';
 
 export { MAX_PRESTAMOS_POR_LECTOR, MAX_RENOVACIONES, estadoEfectivo };
@@ -558,12 +559,75 @@ export async function seedDatabase() {
   prestamos.forEach(({ id, ...data }) => batch.set(docRef(COLLECTIONS.PRESTAMOS, id), data));
 
   await batch.commit();
+  const extra = await ampliarDatosDemo();
   return {
     categorias: categorias.length,
     libros: libros.length,
-    lectores: lectores.length,
-    prestamos: prestamos.length,
+    lectores: lectores.length + extra.lectores,
+    prestamos: prestamos.length + extra.prestamos,
+    reservas: extra.reservas,
   };
+}
+
+/** Lector "testigo": si existe, los datos ampliados ya se cargaron. */
+const DEMO_MARCA = 'lec-007';
+
+export async function datosDemoCargados() {
+  return (await getDoc(docRef(COLLECTIONS.LECTORES, DEMO_MARCA))).exists();
+}
+
+/**
+ * Seeder de datos ampliados sobre una base que ya tiene el catálogo: 14 lectores más, ~55 préstamos
+ * de historial (5 meses), préstamos activos / por vencer / atrasados y reservas en todos los estados.
+ * No modifica lo existente salvo el stock de los libros que reciben préstamos o reservas nuevas.
+ * Se ejecuta una sola vez (usa lectores/lec-007 como marca).
+ */
+export async function ampliarDatosDemo() {
+  if (await datosDemoCargados()) {
+    throw new ServiceError('Los datos de ejemplo ampliados ya están cargados.');
+  }
+  const [librosSnap, lectoresSnap] = await Promise.all([getDocs(colRef(COLLECTIONS.LIBROS)), getDocs(colRef(COLLECTIONS.LECTORES))]);
+  if (librosSnap.empty) throw new ServiceError('Primero carga el catálogo de libros.');
+
+  const libros = librosSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  const lectoresExistentes = lectoresSnap.docs.map((d) => ({ id: d.id }));
+  const demo = buildDemoExtra({ now: new Date(), libros, lectoresExistentes });
+  const ts = (date) => (date ? Timestamp.fromDate(date) : null);
+  const registradoPor = auth.currentUser?.uid ?? null;
+
+  const batch = writeBatch(db);
+  demo.lectores.forEach(({ id, fechaRegistro, ...lector }) => {
+    batch.set(docRef(COLLECTIONS.LECTORES, id), { ...lector, fechaRegistro: ts(fechaRegistro) });
+    batch.set(unicoRef('dni', lector.dni), { tipo: 'dni', ownerId: id });
+  });
+  demo.prestamos.forEach(({ id, fechaPrestamo, fechaLimite, fechaDevolucion, ...prestamo }) => {
+    batch.set(docRef(COLLECTIONS.PRESTAMOS, id), {
+      ...prestamo,
+      fechaPrestamo: ts(fechaPrestamo),
+      fechaLimite: ts(fechaLimite),
+      fechaDevolucion: ts(fechaDevolucion),
+      registradoPor,
+      ...(prestamo.estado === 'devuelto' && { devueltoPor: registradoPor }),
+    });
+  });
+  demo.reservas.forEach(({ codigo, creadaEn, expiraEn, entregadaEn, canceladaEn, ...reserva }) => {
+    batch.set(reservaRef(codigo), {
+      codigo,
+      ...reserva,
+      creadaEn: ts(creadaEn),
+      expiraEn: ts(expiraEn),
+      ...(entregadaEn && { entregadaEn: ts(entregadaEn), entregadaPor: registradoPor }),
+      ...(canceladaEn && { canceladaEn: ts(canceladaEn), canceladaPor: reserva.lectorId }),
+    });
+  });
+  const librosById = new Map(libros.map((l) => [l.id, l]));
+  demo.descuentos.forEach((cantidad, libroId) => {
+    const nuevoStock = (librosById.get(libroId).stockDisponible ?? 0) - cantidad;
+    batch.update(docRef(COLLECTIONS.LIBROS, libroId), { stockDisponible: nuevoStock, estado: estadoLibro(nuevoStock) });
+  });
+  await batch.commit();
+
+  return { lectores: demo.lectores.length, prestamos: demo.prestamos.length, reservas: demo.reservas.length };
 }
 
 /* ------------------------------------------------------------------ */

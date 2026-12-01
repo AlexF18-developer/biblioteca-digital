@@ -146,8 +146,10 @@ service cloud.firestore {
       allow get: if isStaff() || (verified() && (resource == null || resource.data.lectorId == request.auth.uid));
       allow list: if isStaff() || (verified() && resource.data.lectorId == request.auth.uid);
 
+      // El personal puede registrar reservas (mostrador o datos de ejemplo) siempre con un código válido.
       // El lector crea SU reserva, con cuenta activa, plazo máx. ~48 h y descontando 1 ejemplar a la vez.
-      allow create: if verified()
+      allow create: if (isStaff() && codigo.matches('^BP-[A-HJKMNP-Z2-9]{6}$') && request.resource.data.codigo == codigo)
+        || (verified()
         && codigo.matches('^BP-[A-HJKMNP-Z2-9]{6}$')
         && request.resource.data.codigo == codigo
         && request.resource.data.lectorId == request.auth.uid
@@ -158,7 +160,7 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/lectores/$(request.auth.uid)).data.estadoCuenta == 'activo'
         && getAfter(libroDoc(request.resource.data.libroId)).data.ultimaReserva == codigo
         && getAfter(libroDoc(request.resource.data.libroId)).data.stockDisponible
-           == get(libroDoc(request.resource.data.libroId)).data.stockDisponible - 1;
+           == get(libroDoc(request.resource.data.libroId)).data.stockDisponible - 1);
 
       // El personal entrega o cancela; el lector solo puede cancelar la suya (y el ejemplar vuelve al stock).
       allow update: if isStaff()

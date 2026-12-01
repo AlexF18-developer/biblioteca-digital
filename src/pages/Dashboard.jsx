@@ -2,6 +2,7 @@ import { motion } from 'framer-motion';
 import { AlertTriangle, ArrowLeftRight, BarChart3, BookCopy, Clock, Users } from 'lucide-react';
 import { Component, useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import DemoDataButton from '../components/DemoDataButton';
 import EmptyState from '../components/EmptyState';
 import { useLibraryData } from '../hooks/useAppContext';
 import { prestamosPorMes, requierenAtencion, resumen, topPorPrestamos } from '../utils/dashboardStats';
@@ -176,6 +177,7 @@ function DashboardContent() {
 
   return (
     <div className="space-y-6">
+      <DemoDataButton />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi icon={BookCopy} label="Ejemplares prestados" value={r.prestados} detail={`${r.ocupacion}% de ${r.ejemplares} ejemplares · ${r.titulos} títulos`} tone="accent" />
         <Kpi icon={ArrowLeftRight} label="Préstamos activos" value={r.activos} detail={`${reservasAbiertas} reserva(s) por entregar · ${r.devueltos} devueltos`} tone="moss" />
