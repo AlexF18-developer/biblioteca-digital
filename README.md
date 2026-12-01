@@ -36,6 +36,18 @@ Dependencias añadidas: `firebase`, `lucide-react`, `framer-motion` y `react-rou
    - Los botones de GitHub/Microsoft/Apple están ocultos hasta configurarlos: actívalos con `VITE_EXTRA_PROVIDERS=true` en `.env`.
    - Teléfono, Play Games y Game Center: retirados (SMS exige facturación; los otros dos solo existen en los SDK nativos de Android/iOS).
 
+## Despliegue en Firebase Hosting
+
+`firebase.json` y `.firebaserc` ya están configurados (carpeta `dist`, SPA con rewrite a `index.html`, proyecto `biblioteca-digital-alex`). No hace falta `firebase init`.
+
+```bash
+npm install -g firebase-tools   # una sola vez por PC
+firebase login                  # una sola vez por PC
+npm run deploy                  # compila y publica solo Hosting
+```
+
+URL: https://biblioteca-digital-alex.web.app. El despliegue no toca las reglas de Firestore.
+
 ## Primer administrador (una sola vez)
 
 Nadie puede darse a sí mismo un rol distinto de `lector` (lo impiden las reglas), así que el primer admin se asigna a mano:
