@@ -35,3 +35,11 @@ Vista de inicio para bibliotecario y admin (`/dashboard`): ejemplares prestados 
 - Base ya cargada: **Dashboard › Cargar datos de ejemplo** (solo admin, en desarrollo). Se ejecuta una sola vez.
 - Códigos para probar el mostrador: `BP-4K7MQ2`, `BP-9TZ3HX` (pendientes) y `BP-R6WD8N` (vencida).
 - 6 pruebas nuevas (`npm test` → 31).
+
+## Antiabuso en reservas (01-12-2026)
+
+1. **Liberación automática**: cuando una reserva pasa sus 48 h sin recogerse, cualquier sesión abierta del personal la marca como **No recogida** y el ejemplar vuelve al stock (`AutoLiberarReservas.jsx`). Sin servidor propio (plan Spark), es la forma de automatizarlo; la transacción evita que dos sesiones la liberen dos veces.
+2. **Penalización**: 2 reservas no recogidas en 30 días → 7 días sin poder reservar (`bloqueoReservasHasta` en la ficha del lector). Un lector no puede cancelar una reserva ya vencida para esquivar la penalización.
+3. **Límite de cancelaciones**: cancelar siempre está permitido (para no retener libros), pero tras 3 cancelaciones en 24 h no se puede reservar hasta que pase la ventana.
+
+Las tres reglas se validan **también en `firestore.rules`** (`puedeReservar`, `contadorCancelacionValido`): el lector no puede saltarse el bloqueo ni reiniciar su contador desde la consola del navegador. Pruebas: `npm test` → 35.

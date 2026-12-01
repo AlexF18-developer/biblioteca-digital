@@ -75,11 +75,14 @@ export default function ReservaModal({ open, libro, reserva, onClose }) {
     }
   };
 
+  const vencida = reserva?.estado === 'vencida';
   const footer = codigo ? (
     <>
-      <button type="button" className="btn-ghost text-danger" onClick={cancelar} disabled={busy}>
-        {busy && <Loader2 className="h-4 w-4 animate-spin" />} Cancelar reserva
-      </button>
+      {!vencida && (
+        <button type="button" className="btn-ghost text-danger" onClick={cancelar} disabled={busy}>
+          {busy && <Loader2 className="h-4 w-4 animate-spin" />} Cancelar reserva
+        </button>
+      )}
       <button type="button" className="btn-primary" onClick={onClose} disabled={busy}>Listo</button>
     </>
   ) : (
@@ -103,6 +106,11 @@ export default function ReservaModal({ open, libro, reserva, onClose }) {
     >
       {codigo ? (
         <div className="space-y-4">
+          {vencida && (
+            <p className="rounded-xl bg-danger-soft px-3 py-2 text-sm text-danger">
+              Esta reserva venció sin recogerse y se liberará como "no recogida". Si no recoges 2 reservas en 30 días, no podrás reservar por 7 días.
+            </p>
+          )}
           <CodigoReserva codigo={codigo} />
           <ul className="space-y-2 text-sm text-ink-soft">
             <li className="flex gap-2"><Ticket className="mt-0.5 h-4 w-4 shrink-0 text-accent" /> Muestra este código en el mostrador y te entregarán el libro.</li>

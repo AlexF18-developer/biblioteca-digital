@@ -1,25 +1,26 @@
 import { motion } from 'framer-motion';
-import { BookmarkX, Clock, Loader2, PackageCheck, Search, Ticket, XCircle } from 'lucide-react';
+import { Ban, BookmarkX, Clock, Loader2, PackageCheck, Search, ShieldAlert, Ticket, XCircle } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import ConfirmDialog from '../components/ConfirmDialog';
 import EmptyState from '../components/EmptyState';
 import ReservaModal from '../components/ReservaModal';
 import { useAuth, useLibraryData, useToast } from '../hooks/useAppContext';
-import { DIAS_PRESTAMO_DEFAULT, cancelarReserva, entregarReserva, getErrorMessage } from '../services/firestoreService';
+import { DIAS_PRESTAMO_DEFAULT, cancelarReserva, entregarReserva, getErrorMessage, liberarReservaVencida } from '../services/firestoreService';
 import { formatDateTime, normalizeText } from '../utils/format';
-import { normalizarCodigo } from '../utils/reservaRules';
+import { DIAS_BLOQUEO, MAX_CANCELACIONES_24H, MAX_RESERVAS_PENDIENTES, motivoBloqueoReservas, normalizarCodigo } from '../utils/reservaRules';
 
 const ESTADOS = {
   pendiente: { label: 'Pendiente', className: 'bg-amber-soft text-amber', icon: Clock },
   vencida: { label: 'Vencida', className: 'bg-danger-soft text-danger', icon: XCircle },
   entregada: { label: 'Entregada', className: 'bg-moss-soft text-moss', icon: PackageCheck },
   cancelada: { label: 'Cancelada', className: 'bg-paper-2 text-ink-soft', icon: BookmarkX },
+  no_recogida: { label: 'No recogida', className: 'bg-danger-soft text-danger', icon: Ban },
 };
 
 const TABS = [
   { id: 'abiertas', label: 'Por entregar' },
-  { id: 'vencida', label: 'Vencidas' },
+  { id: 'no_recogida', label: 'No recogidas' },
   { id: 'todas', label: 'Todas' },
 ];
 
@@ -72,6 +73,11 @@ function Mostrador({ reservas, librosById, lectoresById }) {
   const cancelar = async () => {
     setBusy('cancelar');
     try {
+      if (encontrada.estado === 'vencida') {
+        const bloqueado = await liberarReservaVencida(encontrada.id);
+        toast.success('Reserva liberada como no recogida', bloqueado ? `El lector no podrá reservar por ${DIAS_BLOQUEO} días.` : 'El ejemplar volvió al stock.');
+        return;
+      }
       await cancelarReserva(encontrada.id);
       toast.success('Reserva cancelada', 'El ejemplar volvió al stock.');
     } catch (error) {
@@ -120,7 +126,7 @@ function Mostrador({ reservas, librosById, lectoresById }) {
             <div><dt className="text-xs text-ink-muted">Válida hasta</dt><dd className="text-ink">{formatDateTime(encontrada.expiraEn)}</dd></div>
           </dl>
           {encontrada.estado === 'vencida' && (
-            <p className="mt-3 text-xs text-danger">El plazo venció, pero el ejemplar sigue apartado: puedes entregarlo igual o cancelar para liberarlo.</p>
+            <p className="mt-3 text-xs text-danger">El plazo venció: se liberará sola como "no recogida" (con penalización al lector). Si el lector está aquí, aún puedes entregarla.</p>
           )}
           {abierta ? (
             <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-end">
@@ -132,11 +138,11 @@ function Mostrador({ reservas, librosById, lectoresById }) {
                 {busy === 'entregar' ? <Loader2 className="h-4 w-4 animate-spin" /> : <PackageCheck className="h-4 w-4" />} Entregar libro
               </button>
               <button type="button" className="btn-ghost text-danger" onClick={cancelar} disabled={Boolean(busy)}>
-                {busy === 'cancelar' && <Loader2 className="h-4 w-4 animate-spin" />} Cancelar reserva
+                {busy === 'cancelar' && <Loader2 className="h-4 w-4 animate-spin" />} {encontrada.estado === 'vencida' ? 'Liberar (no recogida)' : 'Cancelar reserva'}
               </button>
             </div>
           ) : (
-            <p className="mt-3 text-sm text-ink-soft">Esta reserva ya fue {encontrada.estado === 'entregada' ? 'entregada' : 'cancelada'}.</p>
+            <p className="mt-3 text-sm text-ink-soft">Esta reserva ya fue {ESTADOS[encontrada.estado]?.label.toLowerCase() ?? encontrada.estado}.</p>
           )}
         </motion.div>
       )}
@@ -150,7 +156,7 @@ function Mostrador({ reservas, librosById, lectoresById }) {
 
 export default function Reservas() {
   const { search } = useOutletContext();
-  const { reservas, librosById, lectoresById } = useLibraryData();
+  const { reservas, librosById, lectoresById, lectores } = useLibraryData();
   const { isStaff } = useAuth();
   const toast = useToast();
   const [tab, setTab] = useState(isStaff ? 'abiertas' : 'todas');
@@ -162,7 +168,7 @@ export default function Reservas() {
     const term = normalizeText(search);
     return reservas.filter((r) => {
       if (tab === 'abiertas' && r.estado !== 'pendiente' && r.estado !== 'vencida') return false;
-      if (tab === 'vencida' && r.estado !== 'vencida') return false;
+      if (tab === 'no_recogida' && r.estado !== 'no_recogida') return false;
       if (!term) return true;
       const libro = librosById.get(r.libroId)?.titulo ?? '';
       const lector = lectoresById.get(r.lectorId)?.nombreCompleto ?? '';
@@ -171,10 +177,18 @@ export default function Reservas() {
   }, [reservas, tab, search, librosById, lectoresById]);
 
   const reservaVer = verCodigo ? reservas.find((r) => r.id === verCodigo) : null;
+  // Lector: su propia ficha (las reglas solo le entregan la suya) para mostrar bloqueos vigentes.
+  const bloqueo = !isStaff && lectores[0] ? motivoBloqueoReservas(lectores[0]) : null;
 
   const liberar = async () => {
     setLiberando(true);
     try {
+      if (aLiberar.estado === 'vencida') {
+        const bloqueado = await liberarReservaVencida(aLiberar.id);
+        toast.success('Reserva liberada como no recogida', bloqueado ? `El lector no podrá reservar por ${DIAS_BLOQUEO} días.` : 'El ejemplar volvió al stock.');
+        setALiberar(null);
+        return;
+      }
       await cancelarReserva(aLiberar.id);
       toast.success('Reserva cancelada', 'El ejemplar volvió al stock.');
       setALiberar(null);
@@ -188,6 +202,20 @@ export default function Reservas() {
   return (
     <>
       {isStaff && <Mostrador reservas={reservas} librosById={librosById} lectoresById={lectoresById} />}
+
+      {!isStaff && (
+        <div className={`mb-5 flex gap-3 rounded-2xl border p-4 text-sm ${bloqueo ? 'border-danger/30 bg-danger-soft text-danger' : 'border-line bg-paper/60 text-ink-soft'}`}>
+          <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0" />
+          {bloqueo ? (
+            <p><strong>Reservas bloqueadas.</strong> {bloqueo}</p>
+          ) : (
+            <p>
+              Puedes tener hasta {MAX_RESERVAS_PENDIENTES} reservas a la vez. Si no recoges 2 en 30 días, no podrás reservar por {DIAS_BLOQUEO} días;
+              y tras {MAX_CANCELACIONES_24H} cancelaciones en 24 horas tendrás que esperar para reservar de nuevo.
+            </p>
+          )}
+        </div>
+      )}
 
       {isStaff && (
         <div className="mb-4 flex gap-1.5 overflow-x-auto" role="tablist" aria-label="Filtrar reservas">
@@ -239,14 +267,19 @@ export default function Reservas() {
                 </div>
                 {abierta && (
                   <div className="flex shrink-0 gap-2">
-                    {!isStaff && (
+                    {!isStaff && reserva.estado === 'pendiente' && (
                       <button type="button" className="btn-ghost !py-1.5 !text-xs" onClick={() => setVerCodigo(reserva.id)}>
                         <Ticket className="h-3.5 w-3.5" /> Ver código
                       </button>
                     )}
-                    <button type="button" className="btn-ghost !py-1.5 !text-xs text-danger" onClick={() => setALiberar(reserva)}>
-                      Cancelar
-                    </button>
+                    {(isStaff || reserva.estado === 'pendiente') && (
+                      <button type="button" className="btn-ghost !py-1.5 !text-xs text-danger" onClick={() => setALiberar(reserva)}>
+                        {reserva.estado === 'vencida' ? 'Liberar' : 'Cancelar'}
+                      </button>
+                    )}
+                    {!isStaff && reserva.estado === 'vencida' && (
+                      <span className="text-xs text-danger">Venció sin recogerse</span>
+                    )}
                   </div>
                 )}
               </li>
@@ -264,7 +297,9 @@ export default function Reservas() {
       <ConfirmDialog
         open={Boolean(aLiberar)}
         title="¿Cancelar la reserva?"
-        message={aLiberar ? `La reserva ${aLiberar.id} se cancelará y el ejemplar volverá a estar disponible.` : ''}
+        message={aLiberar ? (aLiberar.estado === 'vencida'
+          ? `La reserva ${aLiberar.id} se marcará como no recogida: el ejemplar vuelve al stock y se penaliza al lector.`
+          : `La reserva ${aLiberar.id} se cancelará y el ejemplar volverá a estar disponible.${isStaff ? '' : ` Cuenta para tu límite de ${MAX_CANCELACIONES_24H} cancelaciones en 24 h.`}`) : ''}
         confirmLabel="Cancelar reserva"
         busy={liberando}
         onConfirm={liberar}

@@ -18,7 +18,14 @@ import { buildSeedData } from '../data/seedData';
 import { buildOpenLibraryCoverUrl } from '../utils/covers';
 import { addDays, toDate } from '../utils/format';
 import { MAX_PRESTAMOS_POR_LECTOR, MAX_RENOVACIONES, estadoEfectivo, motivoNoPrestar, motivoNoRenovar } from '../utils/prestamoRules';
-import { HORAS_RESERVA, generarCodigo, motivoNoReservar, normalizarCodigo } from '../utils/reservaRules';
+import {
+  HORAS_RESERVA,
+  generarCodigo,
+  motivoNoReservar,
+  normalizarCodigo,
+  penalizacionNoRecogida,
+  siguienteContadorCancelacion,
+} from '../utils/reservaRules';
 import { DESCRIPCIONES } from '../data/descripciones';
 import { buildDemoExtra } from '../data/seedDemo';
 import { formatIsbn, onlyDigits } from '../utils/validators';
@@ -713,6 +720,7 @@ export async function crearReserva(libroId) {
           prestamos,
           stockDisponible: libro.stockDisponible ?? 0,
           estadoCuenta: lectorSnap.data().estadoCuenta,
+          lector: lectorSnap.data(), // bloqueos por no recoger y por cancelar demasiado
         });
         if (motivo) throw new ServiceError(motivo);
 
@@ -735,28 +743,81 @@ export async function crearReserva(libroId) {
   throw new ServiceError('No se pudo generar un código de reserva. Inténtalo de nuevo.');
 }
 
-/** Cancela una reserva pendiente (el lector la suya; el personal cualquiera) y devuelve el ejemplar. */
+/**
+ * Cancela una reserva pendiente y devuelve el ejemplar al stock.
+ * - El lector solo puede cancelar la suya y ANTES de que venza (si no, esquivaría la penalización);
+ *   cada cancelación suma a su contador de 24 h (máx. 3 antes de quedar sin poder reservar).
+ * - El personal puede cancelar cualquiera sin afectar contadores.
+ */
 export async function cancelarReserva(codigoTexto) {
   const codigo = normalizarCodigo(codigoTexto);
+  const uid = auth.currentUser?.uid ?? null;
   await runTransaction(db, async (tx) => {
     const snap = await tx.get(reservaRef(codigo));
     if (!snap.exists()) throw new ServiceError(`No existe la reserva ${codigo}.`, 'not-found');
     const reserva = snap.data();
     if (reserva.estado !== 'pendiente') throw new ServiceError('Esta reserva ya no está pendiente.');
 
-    const libroRef = docRef(COLLECTIONS.LIBROS, reserva.libroId);
-    const libroSnap = await tx.get(libroRef);
+    const esPropia = reserva.lectorId === uid;
+    if (esPropia && (toDate(reserva.expiraEn)?.getTime() ?? Infinity) < Date.now()) {
+      throw new ServiceError('La reserva ya venció: se liberará automáticamente como "no recogida".');
+    }
 
-    tx.update(reservaRef(codigo), {
-      estado: 'cancelada',
-      canceladaPor: auth.currentUser?.uid ?? null,
-      canceladaEn: serverTimestamp(),
-    });
+    const libroRef = docRef(COLLECTIONS.LIBROS, reserva.libroId);
+    const lectorRef = docRef(COLLECTIONS.LECTORES, reserva.lectorId);
+    const [libroSnap, lectorSnap] = await Promise.all([tx.get(libroRef), esPropia ? tx.get(lectorRef) : Promise.resolve(null)]);
+
+    tx.update(reservaRef(codigo), { estado: 'cancelada', canceladaPor: uid, canceladaEn: serverTimestamp() });
     if (libroSnap.exists()) {
       const libro = libroSnap.data();
       const nuevoStock = Math.min((libro.stockDisponible ?? 0) + 1, libro.stockTotal ?? 0);
       tx.update(libroRef, { stockDisponible: nuevoStock, estado: estadoLibro(nuevoStock), ultimaReserva: codigo });
     }
+    if (esPropia && lectorSnap?.exists()) {
+      const siguiente = siguienteContadorCancelacion(lectorSnap.data());
+      tx.update(lectorRef, siguiente.reinicia
+        ? { cancelacionesVentana: serverTimestamp(), cancelacionesConteo: 1 }
+        : { cancelacionesConteo: siguiente.conteo });
+    }
+  });
+}
+
+/**
+ * Libera una reserva vencida y no recogida: el ejemplar vuelve al stock, la reserva queda como
+ * 'no_recogida' y se penaliza al lector (2 en 30 días = 7 días sin poder reservar). Solo personal.
+ * Devuelve true si se aplicó un bloqueo.
+ */
+export async function liberarReservaVencida(codigoTexto) {
+  const codigo = normalizarCodigo(codigoTexto);
+  return runTransaction(db, async (tx) => {
+    const snap = await tx.get(reservaRef(codigo));
+    if (!snap.exists()) throw new ServiceError(`No existe la reserva ${codigo}.`, 'not-found');
+    const reserva = snap.data();
+    if (reserva.estado !== 'pendiente') throw new ServiceError('Esta reserva ya no está pendiente.');
+    if ((toDate(reserva.expiraEn)?.getTime() ?? Infinity) >= Date.now()) throw new ServiceError('La reserva todavía está vigente.');
+
+    const libroRef = docRef(COLLECTIONS.LIBROS, reserva.libroId);
+    const lectorRef = docRef(COLLECTIONS.LECTORES, reserva.lectorId);
+    const [libroSnap, lectorSnap] = await Promise.all([tx.get(libroRef), tx.get(lectorRef)]);
+
+    tx.update(reservaRef(codigo), { estado: 'no_recogida', liberadaEn: serverTimestamp(), liberadaPor: auth.currentUser?.uid ?? null });
+    if (libroSnap.exists()) {
+      const libro = libroSnap.data();
+      const nuevoStock = Math.min((libro.stockDisponible ?? 0) + 1, libro.stockTotal ?? 0);
+      tx.update(libroRef, { stockDisponible: nuevoStock, estado: estadoLibro(nuevoStock), ultimaReserva: codigo });
+    }
+    let bloqueado = false;
+    if (lectorSnap.exists()) {
+      const lector = lectorSnap.data();
+      const pena = penalizacionNoRecogida(lector, toDate(reserva.expiraEn));
+      const cambios = { ultimaNoRecogida: Timestamp.fromDate(pena.ultimaNoRecogida) };
+      if (pena.bloqueoReservasHasta) {
+        cambios.bloqueoReservasHasta = Timestamp.fromDate(pena.bloqueoReservasHasta);
+        bloqueado = true;
+      }
+      tx.update(lectorRef, cambios);
+    }
+    return bloqueado;
   });
 }
 

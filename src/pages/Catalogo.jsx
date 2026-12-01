@@ -16,6 +16,7 @@ import { DESCRIPCIONES } from '../data/descripciones';
 import { completarDescripciones, eliminarLibro, getErrorMessage } from '../services/firestoreService';
 import { getCategoriaColor } from '../utils/categoria';
 import { normalizeText } from '../utils/format';
+import { motivoBloqueoReservas } from '../utils/reservaRules';
 import { staggerContainer } from '../utils/motion';
 
 const AVAILABILITY_FILTERS = [
@@ -78,7 +79,7 @@ function Hero({ libros, prestamos, isStaff }) {
 
 export default function Catalogo() {
   const { search } = useOutletContext();
-  const { libros, librosById, prestamos, reservas, categorias, categoriasById, loading } = useLibraryData();
+  const { libros, librosById, prestamos, reservas, lectores, categorias, categoriasById, loading } = useLibraryData();
   const toast = useToast();
   const { isStaff } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -96,9 +97,10 @@ export default function Catalogo() {
 
   // Lector: su reserva pendiente por libro (las reglas solo le entregan las suyas).
   const reservaPorLibro = useMemo(
-    () => new Map(reservas.filter((r) => r.estado === 'pendiente').map((r) => [r.libroId, r])),
+    () => new Map(reservas.filter((r) => r.estado === 'pendiente' || r.estado === 'vencida').map((r) => [r.libroId, r])),
     [reservas],
   );
+  const bloqueoReservas = !isStaff && lectores[0] ? motivoBloqueoReservas(lectores[0]) : null;
   const sinDescripcion = libros.filter((l) => DESCRIPCIONES[l.id] && !l.descripcion).length;
   const detalle = detalleId ? librosById.get(detalleId) : null;
   const libroReserva = reservaLibroId ? librosById.get(reservaLibroId) : null;
@@ -150,6 +152,12 @@ export default function Catalogo() {
   return (
     <>
       <Hero libros={libros} prestamos={prestamos} isStaff={isStaff} />
+
+      {bloqueoReservas && (
+        <p className="mb-6 rounded-2xl border border-danger/30 bg-danger-soft px-4 py-3 text-sm text-danger">
+          <strong>Reservas bloqueadas.</strong> {bloqueoReservas}
+        </p>
+      )}
 
       <div className="mb-6 flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
         <LayoutGroup id="category-filter">

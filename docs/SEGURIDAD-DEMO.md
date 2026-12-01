@@ -17,6 +17,7 @@ Todos son gratuitos (no requieren plan Blaze). Ejecuta `npm install`, `npm test`
 | 11 | Nadie puede autoasignarse un rol ni cambiar el suyo; los cambios de rol registran quién y cuándo | M-06 | Pantalla Usuarios: tu propio selector está bloqueado; mira `rolActualizadoPor` en Firestore | `firestore.rules`, `firestoreService.js` |
 | 12 | ISBN y DNI únicos de forma atómica (índice `unicos/`) | Integridad | Intenta registrar un libro con un ISBN existente | `firestoreService.js` |
 | 13 | Reservas: el lector solo aparta stock junto con SU reserva y no puede marcarla como entregada | Integridad / M-01 | Rules Playground: `update` en `/libros/<id>` como lector cambiando solo `stockDisponible` → **Denegado** | `firestore.rules` (`cambioPorReserva`) |
+| 14 | Antiabuso de reservas: liberación automática, bloqueo de 7 días por 2 no recogidas en 30 días y máx. 3 cancelaciones en 24 h | Disponibilidad / abuso | En Firestore pon `bloqueoReservasHasta` a una fecha futura en un lector e intenta reservar → bloqueado en la app y en el servidor | `firestore.rules` (`puedeReservar`), `reservaRules.js` |
 
 ## Demostrar las reglas por rol
 

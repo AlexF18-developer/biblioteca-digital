@@ -7,6 +7,7 @@ import { useAuth, useLibraryData } from '../hooks/useAppContext';
 import { getErrorMessage } from '../services/firestoreService';
 import Navbar from './Navbar';
 import Sidebar from './Sidebar';
+import AutoLiberarReservas from './AutoLiberarReservas';
 
 const PAGE_META = {
   '/catalogo': { title: 'Catálogo', subtitle: 'Explora, filtra y presta libros', placeholder: 'Buscar por título, autor, ISBN o editorial…' },
@@ -64,6 +65,7 @@ function LayoutShell() {
           onOpenMenu={() => setMobileOpen(true)}
         />
         <ConnectionBanner />
+        <AutoLiberarReservas />
         <main className="flex-1 px-4 py-6 sm:px-8 sm:py-8">
           <AnimatePresence mode="wait">
             <motion.div

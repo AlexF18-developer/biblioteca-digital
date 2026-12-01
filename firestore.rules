@@ -46,6 +46,33 @@ service cloud.firestore {
       return /databases/$(database)/documents/libros/$(libroId);
     }
 
+    function lectorDoc(lectorId) {
+      return /databases/$(database)/documents/lectores/$(lectorId);
+    }
+
+    // ¿La ventana de cancelaciones (24 h) del lector sigue vigente?
+    function ventanaVigente(lector) {
+      return lector.get('cancelacionesVentana', null) is timestamp
+        && lector.cancelacionesVentana > request.time - duration.value(24, 'h');
+    }
+
+    // Antiabuso: sin bloqueo por no recoger y menos de 3 cancelaciones en 24 h.
+    function puedeReservar(lector) {
+      return lector.estadoCuenta == 'activo'
+        && !(lector.get('bloqueoReservasHasta', null) is timestamp && lector.bloqueoReservasHasta > request.time)
+        && !(ventanaVigente(lector) && lector.get('cancelacionesConteo', 0) >= 3);
+    }
+
+    // El contador solo puede subir de 1 en 1 dentro de la ventana, o reiniciarse en 1 con ventana = ahora.
+    function contadorCancelacionValido(antes, despues) {
+      return (ventanaVigente(antes)
+          && despues.cancelacionesConteo == antes.get('cancelacionesConteo', 0) + 1
+          && despues.cancelacionesVentana == antes.cancelacionesVentana)
+        || (!ventanaVigente(antes)
+          && despues.cancelacionesConteo == 1
+          && despues.cancelacionesVentana == request.time);
+    }
+
     // ---------------- usuarios (roles) ----------------
     match /usuarios/{uid} {
       allow read: if verified() && (request.auth.uid == uid || isAdmin());
@@ -125,8 +152,12 @@ service cloud.firestore {
             && request.resource.data.dni == '');
 
       // Un lector solo puede sincronizar su nombre/correo/teléfono: no puede quitarse una sanción.
+      // Además puede registrar sus propias cancelaciones (solo sumar, nunca borrar el contador).
       allow update: if (isStaff() && validLector())
-        || (verified() && request.auth.uid == id && changedOnly(['nombreCompleto', 'correo', 'telefono']));
+        || (verified() && request.auth.uid == id && changedOnly(['nombreCompleto', 'correo', 'telefono']))
+        || (verified() && request.auth.uid == id
+            && changedOnly(['cancelacionesVentana', 'cancelacionesConteo'])
+            && contadorCancelacionValido(resource.data, request.resource.data));
 
       allow delete: if isStaff() && resource.data.prestamosActivos == 0;
     }
@@ -157,17 +188,22 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['codigo', 'libroId', 'lectorId', 'estado', 'creadaEn', 'expiraEn'])
         && request.resource.data.expiraEn is timestamp
         && request.resource.data.expiraEn < request.time + duration.value(49, 'h')
-        && get(/databases/$(database)/documents/lectores/$(request.auth.uid)).data.estadoCuenta == 'activo'
+        && puedeReservar(get(lectorDoc(request.auth.uid)).data)
         && getAfter(libroDoc(request.resource.data.libroId)).data.ultimaReserva == codigo
         && getAfter(libroDoc(request.resource.data.libroId)).data.stockDisponible
            == get(libroDoc(request.resource.data.libroId)).data.stockDisponible - 1);
 
-      // El personal entrega o cancela; el lector solo puede cancelar la suya (y el ejemplar vuelve al stock).
+      // El personal entrega, cancela o libera como 'no_recogida'; el lector solo cancela la suya (el ejemplar vuelve al stock).
+      // Si ya venció no puede cancelarla (así no esquiva la penalización), y debe sumar a su contador.
       allow update: if isStaff()
         || (verified() && resource.data.lectorId == request.auth.uid
             && resource.data.estado == 'pendiente'
+            && resource.data.expiraEn > request.time
             && request.resource.data.estado == 'cancelada'
             && changedOnly(['estado', 'canceladaPor', 'canceladaEn'])
+            && (getAfter(lectorDoc(request.auth.uid)).data.get('cancelacionesConteo', 0)
+                  == get(lectorDoc(request.auth.uid)).data.get('cancelacionesConteo', 0) + 1
+                || getAfter(lectorDoc(request.auth.uid)).data.get('cancelacionesVentana', null) == request.time)
             && getAfter(libroDoc(resource.data.libroId)).data.stockDisponible
                == get(libroDoc(resource.data.libroId)).data.stockDisponible + 1);
 
